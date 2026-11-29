@@ -148,7 +148,7 @@ function PublishButton({
       open={open}
       onOpenChange={setOpen}
       label={`Confirmar: ${label}`}
-      className="max-sm:fixed max-sm:inset-x-4 max-sm:top-[7.75rem] max-sm:w-auto"
+      className="max-sm:fixed max-sm:inset-x-4 max-sm:top-[calc(env(safe-area-inset-top)+4.25rem)] max-sm:w-auto"
       trigger={
         published && !unsent && !busy ? (
           // No ar e sem alterações: só o estado, discreto. Clicar ainda permite reenviar.
@@ -317,7 +317,7 @@ export function TopBar({
 }) {
   const scheduled = status === "scheduled" && scheduledAt;
   return (
-    <header className="sticky top-14 z-30 border-b border-line bg-paper/95 backdrop-blur lg:top-0">
+    <header className="pt-safe sticky top-0 z-30 border-b border-line bg-[color-mix(in_srgb,var(--color-paper)_80%,transparent)] backdrop-blur-xl lg:pt-0">
       <div className="flex h-16 items-center gap-1.5 px-4 sm:gap-2 sm:px-6 lg:px-10">
         <Link
           href="/artigos"

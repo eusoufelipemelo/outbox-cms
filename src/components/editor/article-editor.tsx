@@ -1033,7 +1033,7 @@ export function ArticleEditor({
   const variationCount = draft.destinations.filter(hasVariation).length;
 
   return (
-    <div className="-mx-4 -mt-8 sm:-mx-6 lg:-mx-10 lg:-mt-10">
+    <div className="-mx-4 -mt-5 sm:-mx-6 lg:-mx-10 lg:-mt-10">
       <TopBar
         canPublish={canPublish}
         saveState={saveState}
@@ -1109,7 +1109,7 @@ export function ArticleEditor({
             <EditorToolbar
               editor={editor}
               onRequestImage={() => setPicker("inline")}
-              className="sticky top-[7.5rem] z-20 border-t bg-surface/95 backdrop-blur lg:top-16"
+              className="sticky top-[calc(env(safe-area-inset-top)+4rem)] z-20 border-t bg-surface/95 backdrop-blur lg:top-16"
               trailing={
                 <AiAssistant
                   editor={editor}

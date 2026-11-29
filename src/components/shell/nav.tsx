@@ -351,11 +351,14 @@ export function AppNav({ user, pendingCount = 0, changeCount = 0, clientCount = 
     if (more) setMore(false);
   }
 
+  // editor de artigo no celular ocupa a tela toda (como o Notas): tem barra própria com Voltar
+  const editing = pathname === "/artigos/novo" || /^\/artigos\/[0-9a-f-]{36}$/.test(pathname);
+
   return (
     <>
       <Sidebar user={user} counts={counts} signOut={signOut} />
-      <TopBar user={user} />
-      <TabBar counts={counts} moreOpen={more} onMore={() => setMore((m) => !m)} />
+      {editing ? null : <TopBar user={user} />}
+      {editing ? null : <TabBar counts={counts} moreOpen={more} onMore={() => setMore((m) => !m)} />}
       {more ? <MoreSheet user={user} counts={counts} signOut={signOut} onClose={close} /> : null}
       <CommandPalette clients={clients} isAdmin={user.role === "admin"} />
     </>
