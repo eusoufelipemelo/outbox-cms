@@ -304,11 +304,11 @@ export function MediaLibrary({
           className="w-full sm:w-auto"
         />
         <div className="flex w-full items-center gap-3 sm:ml-auto sm:w-auto">
-          <Button variant="secondary" onClick={() => setGenerating((g) => !g)} aria-expanded={generating} className="w-full justify-center sm:w-auto">
+          <Button variant="secondary" onClick={() => setGenerating((g) => !g)} aria-expanded={generating} className="flex-1 basis-0 justify-center sm:flex-none sm:basis-auto">
             <Sparkles className="size-4" aria-hidden />
             Gerar com IA
           </Button>
-          <Button onClick={() => picker.current?.open()} className="w-full justify-center sm:w-auto">
+          <Button onClick={() => picker.current?.open()} className="flex-1 basis-0 justify-center sm:flex-none sm:basis-auto">
             <ImageUp className="size-4" aria-hidden />
             Enviar imagens
           </Button>
