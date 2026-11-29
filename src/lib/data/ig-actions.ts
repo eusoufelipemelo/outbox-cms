@@ -7,6 +7,7 @@ import { db } from "@/lib/supabase/admin";
 import { draftFromArticle, publishIgPost } from "@/lib/instagram/compose";
 import { rebuildWithPhotos } from "@/lib/instagram/rephoto";
 import { redoShowSlide, type SlidePatch } from "@/lib/show/redo";
+import { keepShowSchedule } from "@/lib/show/compose";
 import type { ActionResult } from "@/lib/types";
 
 const done = () => revalidatePath("/instagram");
@@ -86,5 +87,18 @@ export async function redoIgSlide(igPostId: string, index: number, patch: SlideP
     return { ok: true, message: r.summary ? `Lâmina ${index + 1} refeita: ${r.summary}` : `Lâmina ${index + 1} refeita` };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : "Não foi possível refazer a lâmina." };
+  }
+}
+
+/** "Manter horário": o post do programa sai no horário do programa em vez de agora. */
+export async function keepIgSchedule(igPostId: string): Promise<ActionResult> {
+  await requireUser();
+  try {
+    const r = await keepShowSchedule(igPostId);
+    const when = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(r.at);
+    done();
+    return { ok: true, message: r.already ? `Horário mantido: vai ao ar ${when}.` : `Agendado: vai ao ar ${when}.` };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "Não foi possível manter o horário." };
   }
 }

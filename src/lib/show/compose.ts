@@ -435,7 +435,7 @@ function brtParts(date: Date) {
 }
 
 /** Instante do horário do programa no dia de `now` (Brasília é UTC-3). */
-function slotFor(now: Date, hour: number): Date {
+export function slotFor(now: Date, hour: number): Date {
   return new Date(`${brtParts(now)}T${String(hour).padStart(2, "0")}:00:00-03:00`);
 }
 
@@ -499,4 +499,27 @@ export async function publishDueShow(now = new Date()): Promise<number> {
     if (r.ok) done++;
   }
   return done;
+}
+
+/**
+ * "Manter horário": o post do programa vai ao ar no horário do programa, sem publicar agora.
+ * Já agendado: só confirma. Rascunho (ex.: cancelado no Telegram): agenda para o próximo horário livre.
+ */
+export async function keepShowSchedule(postId: string, now = new Date()): Promise<{ at: Date; already: boolean }> {
+  const { data } = await db().from("ig_posts").select("id, status, source, scheduled_at").eq("id", postId).maybeSingle();
+  const row = data as { id: string; status: string; source: string | null; scheduled_at: string | null } | null;
+  if (!row) throw new Error("Post não encontrado.");
+  if (row.source !== "show") throw new Error("Só os posts do programa diário têm horário fixo.");
+  if (row.status === "published" || row.status === "publishing") throw new Error("Este post já foi publicado.");
+  if (row.status === "awaiting" && row.scheduled_at && Date.parse(row.scheduled_at) > now.getTime()) return { at: new Date(row.scheduled_at), already: true };
+
+  await loadSettings();
+  const { hour } = showSettings();
+  let slot = slotFor(now, hour);
+  if (slot.getTime() <= now.getTime() + 60_000) slot = slotFor(new Date(now.getTime() + 24 * 3_600_000), hour);
+  const { data: taken } = await db().from("ig_posts").select("id").eq("source", "show").eq("status", "awaiting").eq("scheduled_at", slot.toISOString()).neq("id", postId).limit(1);
+  if (taken?.length) throw new Error("Já existe outro post agendado para esse horário. Exclua ou cancele o outro antes.");
+  const { error } = await db().from("ig_posts").update({ status: "awaiting", scheduled_at: slot.toISOString(), error: null }).eq("id", postId).neq("status", "published");
+  if (error) throw new Error("Não foi possível agendar o post.");
+  return { at: slot, already: false };
 }

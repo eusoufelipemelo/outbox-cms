@@ -3,13 +3,13 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Check, ExternalLink, ImagePlus, Link2, Send, Sparkles, Trash2 } from "lucide-react";
+import { Check, Clock, ExternalLink, ImagePlus, Link2, Send, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, Textarea } from "@/components/ui/field";
 import { Badge } from "@/components/ui/badge";
 import { ClientPicker, type PickerClient } from "@/components/ui/client-picker";
 import { formatDateTime } from "@/lib/utils";
-import { createIgDraft, deleteIgPost, disconnectIg, publishIg, redoIgSlide, rephotoIgPost, updateIgCaption } from "@/lib/data/ig-actions";
+import { createIgDraft, deleteIgPost, disconnectIg, keepIgSchedule, publishIg, redoIgSlide, rephotoIgPost, updateIgCaption } from "@/lib/data/ig-actions";
 import type { SlideSpec } from "@/lib/show/spec";
 import { SlideEditor } from "./slide-editor";
 
@@ -247,6 +247,18 @@ export function IgBoard({ clients, articles, items }: { clients: IgClient[]; art
                     <Send className="size-3.5" aria-hidden />
                     {it.status === "failed" ? "Tentar de novo" : "Publicar agora"}
                   </Button>
+                  {it.source === "show" ? (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={pending || it.status === "publishing"}
+                      onClick={() => act(() => keepIgSchedule(it.id))}
+                      title="Não publica agora: o post vai ao ar no horário do programa"
+                    >
+                      <Clock className="size-3.5" aria-hidden />
+                      Manter horário
+                    </Button>
+                  ) : null}
                   {it.source !== "show" ? (
                     <Button variant="secondary" size="sm" disabled={pending || it.status === "publishing"} onClick={() => act(() => rephotoIgPost(it.id))}>
                       <ImagePlus className="size-3.5" aria-hidden />
