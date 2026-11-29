@@ -13,7 +13,8 @@ export function CopyField({ value, multiline, className, label = "Copiar" }: { v
     setTimeout(() => setCopied(false), 1600);
   }
   return (
-    <div className={cn("group relative rounded-[var(--radius-control)] border border-line bg-sunken", className)}>
+    // contain: o código longo rola dentro do campo em vez de alargar a tela no celular
+    <div className={cn("group relative w-full rounded-[var(--radius-control)] border border-line bg-sunken [contain:inline-size]", className)}>
       <pre
         className={cn(
           "overflow-x-auto px-3 py-2.5 pr-12 font-mono text-[12.5px] leading-relaxed text-text",

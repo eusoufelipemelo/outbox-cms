@@ -96,7 +96,7 @@ export function ClientAccessManager({
           O mesmo link para todos os clientes. Cada um cria o próprio login no primeiro acesso, e você liga o cadastro à empresa dele aqui.
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <code className="rounded-[var(--radius-control)] border border-line bg-sunken px-3 py-2 text-[14px] text-ink">{url}</code>
+          <code className="rounded-[var(--radius-control)] border border-line bg-sunken px-3 py-2 text-[14px] break-all text-ink">{url}</code>
           <Button variant="secondary" size="sm" onClick={copy}>
             <Copy className="size-3.5" aria-hidden />
             Copiar link

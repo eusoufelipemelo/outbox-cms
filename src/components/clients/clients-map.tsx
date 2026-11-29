@@ -70,7 +70,7 @@ export function ClientsMap({ clients }: { clients: MapClient[] }) {
   };
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:items-start">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:items-start">
       <div className="rounded-[var(--radius-panel)] border border-line bg-surface p-4 sm:p-6">
         <ul className="mb-4 flex flex-wrap gap-2" aria-label="Clientes por região">
           {regions.map(({ r, n }) => (
