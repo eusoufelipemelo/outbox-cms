@@ -10,7 +10,7 @@ import { publishIgPost, upload } from "@/lib/instagram/compose";
 import { igAccount } from "@/lib/instagram/oauth";
 import { latestAiNews, POLITICAL, type NewsItem } from "./news";
 import { programById, programFor, type Program } from "./programs";
-import { avatarData, editorialClosing, editorialCover, editorialSlide, EDITORIAL_COVER, EDITORIAL_IMAGE, fitJpeg, photoData, tweetJpeg, tweetSlide, urlData, type Author } from "./art";
+import { avatarData, editorialClosing, editorialCover, editorialSlide, EDITORIAL_COVER, EDITORIAL_IMAGE, fitJpeg, photoData, tweetJpeg, tweetSlide, TWEET_IMAGE, zoomedData, type Author } from "./art";
 import { IG_CAROUSEL_MAX, type SlideSpec } from "./spec";
 
 /**
@@ -24,7 +24,7 @@ const VETO_MINUTES = 60;
 
 /** Estilo das imagens de apoio: claras, editoriais, no clima do modo claro da OutBox. */
 const SHOW_IMAGE_STYLE =
-  " Clean, bright editorial image with soft natural light, white and light warm-grey surroundings and a small touch of orange (#F15532) as an accent in an object or light." +
+  " Clean, bright editorial photograph with soft natural light, set in the real place the scene describes (a workshop, a clinic, a shop counter, a kitchen, a street, a home desk, a warehouse), not a generic white studio or empty white office, with a small touch of orange (#F15532) as an accent in an object or light." +
   " Real proportions, nothing floating or oversized. No text, letters, numbers, logos, brand marks or watermarks; no readable screens or app interfaces; no real or famous people.";
 
 const MEME_IMAGE_STYLE =
@@ -230,9 +230,14 @@ export async function bookPhoto(clientId: string, avoid: string[] = []): Promise
 
 const CLOSING_CTA = "Quer minha ajuda para colocar IA no seu negócio? Link na bio.";
 
+/** A capa é sempre um objeto: pessoa gerada pela IA na capa parece o Felipe (ou um sósia de alguém). */
+const PERSON = /\b(man|men|woman|women|person|people|guy|girl|boy|face|faces|portrait|businessman|businesswoman|entrepreneur|worker|human|humans|someone|crowd|team|employee|owner|he|she|his|her)\b/i;
+const COVER_FALLBACK = "a vintage brass magnifying glass resting on an open notebook";
+
 /** Foto de capa do editorial: still-life realista do objeto que simboliza o assunto, sem texto. */
 function coverPrompt(object: string, authorName: string): string {
-  return `Photorealistic moody studio still-life photograph of ${imagePrompt(object, authorName).replace(/ Anonymous generic people only.*$/, "")}, large and centered in the upper half of the frame, dramatic soft side light, a subtle warm orange (#F15532) rim light, deep charcoal background fading to near-black at the bottom, shallow depth of field. No people. Plain unbranded surfaces. The image contains no text, no letters, no numbers, no signs, no logos and no screens.`;
+  const thing = PERSON.test(object) ? COVER_FALLBACK : object;
+  return `Photorealistic moody studio still-life photograph of ${imagePrompt(thing, authorName).replace(/ Anonymous generic people only.*$/, "")}, large and centered in the upper half of the frame, dramatic soft side light, a subtle warm orange (#F15532) rim light, deep charcoal background fading to near-black at the bottom, shallow depth of field. No people. Plain unbranded surfaces. The image contains no text, no letters, no numbers, no signs, no logos and no screens.`;
 }
 
 /** Gera a foto de apoio já no tamanho da lâmina, guarda e devolve a URL. */
@@ -251,17 +256,22 @@ export async function makeCoverImage(clientId: string, object: string, authorNam
 
 /** Desenha uma lâmina a partir da receita guardada. */
 export async function renderSpec(spec: SlideSpec, author: Author): Promise<Buffer> {
+  const zoom = spec.zoom ?? 1;
   switch (spec.kind) {
     case "cover":
-      return editorialCover(author, { headline: spec.headline, kicker: spec.kicker, image: await urlData(spec.image) });
+      return editorialCover(author, { headline: spec.headline, kicker: spec.kicker, image: await zoomedData(spec.image, EDITORIAL_COVER.width, EDITORIAL_COVER.height, zoom), scale: spec.scale });
     case "editorial":
-      return editorialSlide({ title: spec.title, text: spec.text, highlight: spec.highlight, image: await urlData(spec.image) }, spec.dark, spec.imageFirst);
+      return editorialSlide(
+        { title: spec.title, text: spec.text, highlight: spec.highlight, image: await zoomedData(spec.image, EDITORIAL_IMAGE.width * 2, EDITORIAL_IMAGE.height * 2, zoom), scale: spec.scale },
+        spec.dark,
+        spec.imageFirst,
+      );
     case "closing": {
-      const photo = spec.photo ? await photoData(spec.photo) : null;
-      return editorialClosing(photo ? { ...author, photo } : author, { text: spec.text, cta: spec.cta });
+      const photo = spec.photo ? await photoData(spec.photo, zoom) : null;
+      return editorialClosing(photo ? { ...author, photo } : author, { text: spec.text, cta: spec.cta, scale: spec.scale });
     }
     case "tweet":
-      return tweetSlide(author, spec.program, { text: spec.text, bold: spec.bold, image: await urlData(spec.image) }, spec.index, spec.total);
+      return tweetSlide(author, spec.program, { text: spec.text, bold: spec.bold, image: await zoomedData(spec.image, TWEET_IMAGE.width * 2, TWEET_IMAGE.height * 2, zoom), scale: spec.scale }, spec.index, spec.total);
   }
 }
 

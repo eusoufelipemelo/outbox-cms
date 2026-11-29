@@ -12,7 +12,7 @@ import sharp from "sharp";
  */
 
 export type Author = { name: string; handle: string; avatar: string | null; /** Foto grande (fechamento do formato editorial). */ photo?: string | null };
-export type TweetSlide = { text: string; bold?: string; image?: string | null };
+export type TweetSlide = { text: string; bold?: string; image?: string | null; /** Multiplica o tamanho do texto (pedido "aumenta o texto"). */ scale?: number };
 
 const W = 1080;
 const H = 1350;
@@ -85,7 +85,7 @@ function Header({ author, program }: { author: Author; program: string }) {
 /** Uma lâmina: texto + negrito + imagem opcional. `index`/`total` viram o número no canto. */
 export function tweetSlide(author: Author, program: string, s: TweetSlide, index: number, total: number): Promise<Buffer> {
   const withImage = Boolean(s.image);
-  const size = bodySize(s.text.length + (s.bold?.length ?? 0), withImage);
+  const size = Math.round(bodySize(s.text.length + (s.bold?.length ?? 0), withImage) * (s.scale ?? 1));
   return render(
     <div style={{ width: W, height: H, display: "flex", flexDirection: "column", background: C.paper, fontFamily: "Archivo", padding: `${PAD}px ${PAD}px 0` }}>
       <Header author={author} program={program} />
@@ -161,8 +161,8 @@ function Signature({ name, color }: { name: string; color: string }) {
 }
 
 /** Capa: foto em cima que se dissolve no escuro, manchete centralizada e a linha laranja (quadro e fonte). */
-export function editorialCover(author: Author, input: { headline: string; kicker: string; image: string | null }): Promise<Buffer> {
-  const size = coverHeadSize(input.headline.length);
+export function editorialCover(author: Author, input: { headline: string; kicker: string; image: string | null; scale?: number }): Promise<Buffer> {
+  const size = Math.round(coverHeadSize(input.headline.length) * (input.scale ?? 1));
   return render(
     <div style={{ width: W, height: H, display: "flex", flexDirection: "column", background: DARK, fontFamily: "Archivo", position: "relative" }}>
       {input.image ? (
@@ -206,16 +206,17 @@ export function editorialCover(author: Author, input: { headline: string; kicker
   );
 }
 
-export type EditorialSlide = { title?: string; text: string; highlight?: string; image?: string | null };
+export type EditorialSlide = { title?: string; text: string; highlight?: string; image?: string | null; scale?: number };
 
 /** Lâmina do meio: fundo claro ou escuro, título laranja, parágrafos curtos, trecho final em laranja, foto opcional. */
 export function editorialSlide(s: EditorialSlide, dark: boolean, imageFirst: boolean): Promise<Buffer> {
   const ink = dark ? "#ffffff" : C.ink;
   const chars = s.text.length + (s.highlight?.length ?? 0);
-  const size = s.image ? (chars > 240 ? 36 : chars > 190 ? 40 : chars > 140 ? 44 : 48) : chars > 280 ? 44 : chars > 200 ? 50 : 56;
+  const k = s.scale ?? 1;
+  const size = Math.round((s.image ? (chars > 240 ? 40 : chars > 190 ? 44 : chars > 140 ? 48 : 52) : chars > 280 ? 48 : chars > 200 ? 54 : 60) * k);
   const paragraphs = toParagraphs(s.text);
   const titleEl = s.title ? (
-    <div style={{ display: "flex", fontFamily: "Display", fontSize: 50, lineHeight: 1.08, color: C.accent, letterSpacing: "-0.02em", marginBottom: 34 }}>{s.title}</div>
+    <div style={{ display: "flex", fontFamily: "Display", fontSize: Math.round(50 * k), lineHeight: 1.08, color: C.accent, letterSpacing: "-0.02em", marginBottom: 34 }}>{s.title}</div>
   ) : null;
   const bodyEl = (
     <div style={{ display: "flex", flexDirection: "column" }}>
@@ -276,9 +277,10 @@ function closingSize(chars: number): number {
 }
 
 /** Fechamento: a foto do Felipe à esquerda se dissolvendo no escuro, texto grande à direita e a caixa laranja de chamada. */
-export function editorialClosing(author: Author, input: { text: string; cta: string }): Promise<Buffer> {
+export function editorialClosing(author: Author, input: { text: string; cta: string; scale?: number }): Promise<Buffer> {
   const paragraphs = toParagraphs(input.text);
-  const size = closingSize(input.text.length);
+  const k = input.scale ?? 1;
+  const size = Math.round(closingSize(input.text.length) * k);
   return render(
     <div style={{ width: W, height: H, display: "flex", background: DARK, fontFamily: "Archivo", position: "relative" }}>
       {author.photo ? <img src={author.photo} width={640} height={H} alt="" style={{ position: "absolute", top: 0, left: 0, objectFit: "cover" }} /> : null}
@@ -301,7 +303,7 @@ export function editorialClosing(author: Author, input: { text: string; cta: str
           </div>
         ))}
       </div>
-      <div style={{ position: "absolute", right: PAD, bottom: 180, width: 620, display: "flex", background: C.accent, padding: "40px 44px", fontSize: 42, lineHeight: 1.2, fontWeight: 700, color: "#ffffff", letterSpacing: "-0.01em" }}>
+      <div style={{ position: "absolute", right: PAD, bottom: 180, width: 620, display: "flex", background: C.accent, padding: "40px 44px", fontSize: Math.round(42 * Math.min(k, 1.25)), lineHeight: 1.2, fontWeight: 700, color: "#ffffff", letterSpacing: "-0.01em" }}>
         {input.cta}
       </div>
       <div style={{ position: "absolute", left: 0, right: 0, bottom: 70, display: "flex", justifyContent: "center" }}>
@@ -338,14 +340,31 @@ export async function urlData(url: string | null | undefined): Promise<string | 
   }
 }
 
-/** Foto grande do Felipe para o fechamento (metade esquerda da lâmina). */
-export async function photoData(url: string | null): Promise<string | null> {
+/**
+ * Foto recortada no tamanho pedido com aproximação (`zoom` > 1 deixa a pessoa ou o objeto maior),
+ * puxando o recorte um pouco para cima para não cortar a cabeça.
+ */
+export async function zoomedData(url: string | null | undefined, width: number, height: number, zoom = 1): Promise<string | null> {
   if (!url) return null;
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+    const res = await fetch(url, { signal: AbortSignal.timeout(20_000) });
     if (!res.ok) return null;
-    return fitImage(new Uint8Array(await res.arrayBuffer()), 640, H);
+    const bytes = Buffer.from(await res.arrayBuffer());
+    const z = Math.min(Math.max(zoom, 1), 2);
+    const bw = Math.round(width * z);
+    const bh = Math.round(height * z);
+    const buf = await sharp(bytes)
+      .resize(bw, bh, { fit: "cover", position: "attention" })
+      .extract({ left: Math.round((bw - width) / 2), top: Math.round((bh - height) * 0.3), width, height })
+      .jpeg({ quality: 88 })
+      .toBuffer();
+    return `data:image/jpeg;base64,${buf.toString("base64")}`;
   } catch {
     return null;
   }
+}
+
+/** Foto grande do Felipe para o fechamento (metade esquerda da lâmina). */
+export function photoData(url: string | null, zoom = 1): Promise<string | null> {
+  return zoomedData(url, 640, H, zoom);
 }

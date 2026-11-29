@@ -81,9 +81,9 @@ export async function rephotoIgPost(igPostId: string): Promise<ActionResult> {
 export async function redoIgSlide(igPostId: string, index: number, patch: SlidePatch): Promise<ActionResult> {
   await requireUser();
   try {
-    await redoShowSlide(igPostId, index, patch);
+    const r = await redoShowSlide(igPostId, index, patch);
     done();
-    return { ok: true, message: `Lâmina ${index + 1} refeita` };
+    return { ok: true, message: r.summary ? `Lâmina ${index + 1} refeita: ${r.summary}` : `Lâmina ${index + 1} refeita` };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : "Não foi possível refazer a lâmina." };
   }
