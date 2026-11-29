@@ -110,6 +110,11 @@ export function tweetSlide(author: Author, program: string, s: TweetSlide, index
   );
 }
 
+/** Imagem de apoio do formato tweet recortada, em JPEG (para guardar). */
+export function tweetJpeg(bytes: Uint8Array): Promise<Buffer> {
+  return sharp(Buffer.from(bytes)).resize(TWEET_IMAGE.width * 2, TWEET_IMAGE.height * 2, { fit: "cover" }).jpeg({ quality: 86 }).toBuffer();
+}
+
 /** Imagem de apoio já recortada no tamanho da lâmina, como data URL. */
 export async function tweetImage(bytes: Uint8Array): Promise<string | null> {
   try {
@@ -208,7 +213,7 @@ export function editorialSlide(s: EditorialSlide, dark: boolean, imageFirst: boo
   const ink = dark ? "#ffffff" : C.ink;
   const chars = s.text.length + (s.highlight?.length ?? 0);
   const size = s.image ? (chars > 240 ? 36 : chars > 190 ? 40 : chars > 140 ? 44 : 48) : chars > 280 ? 44 : chars > 200 ? 50 : 56;
-  const paragraphs = s.text.split(/\n+|(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ])/).map((p) => p.trim()).filter(Boolean);
+  const paragraphs = toParagraphs(s.text);
   const titleEl = s.title ? (
     <div style={{ display: "flex", fontFamily: "Display", fontSize: 50, lineHeight: 1.08, color: C.accent, letterSpacing: "-0.02em", marginBottom: 34 }}>{s.title}</div>
   ) : null;
@@ -254,9 +259,26 @@ export function editorialSlide(s: EditorialSlide, dark: boolean, imageFirst: boo
   );
 }
 
-/** Fechamento: a foto do Felipe à esquerda se dissolvendo no escuro, texto à direita e a caixa laranja de chamada. */
+/** Separa em parágrafos pelas frases; pedaço sem palavra (ex.: "?") gruda no anterior em vez de virar parágrafo. */
+function toParagraphs(text: string): string[] {
+  const parts = text.split(/\n+|(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ])/).map((p) => p.trim()).filter(Boolean);
+  const out: string[] = [];
+  for (const p of parts) {
+    if (!/\p{L}/u.test(p) && out.length) out[out.length - 1] += p;
+    else if (/\p{L}/u.test(p)) out.push(p);
+  }
+  return out;
+}
+
+/** Texto do fechamento: grande, para ler de longe; diminui só quando a frase é longa. */
+function closingSize(chars: number): number {
+  return chars > 110 ? 46 : chars > 80 ? 52 : chars > 50 ? 58 : 64;
+}
+
+/** Fechamento: a foto do Felipe à esquerda se dissolvendo no escuro, texto grande à direita e a caixa laranja de chamada. */
 export function editorialClosing(author: Author, input: { text: string; cta: string }): Promise<Buffer> {
-  const paragraphs = input.text.split(/\n+|(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ])/).map((p) => p.trim()).filter(Boolean);
+  const paragraphs = toParagraphs(input.text);
+  const size = closingSize(input.text.length);
   return render(
     <div style={{ width: W, height: H, display: "flex", background: DARK, fontFamily: "Archivo", position: "relative" }}>
       {author.photo ? <img src={author.photo} width={640} height={H} alt="" style={{ position: "absolute", top: 0, left: 0, objectFit: "cover" }} /> : null}
@@ -268,17 +290,18 @@ export function editorialClosing(author: Author, input: { text: string; cta: str
           width: W,
           height: H,
           display: "flex",
-          backgroundImage: `linear-gradient(90deg, rgba(20,21,24,0) 0%, rgba(20,21,24,0.2) 30%, rgba(20,21,24,0.92) 52%, ${DARK} 62%)`,
+          backgroundImage: `linear-gradient(90deg, rgba(20,21,24,0) 0%, rgba(20,21,24,0.2) 30%, rgba(20,21,24,0.92) 50%, ${DARK} 58%)`,
         }}
       />
-      <div style={{ position: "absolute", right: PAD, top: 170, width: 520, display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
+      <div style={{ position: "absolute", right: PAD, top: 150, width: 480, display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
+        <div style={{ display: "flex", width: 72, height: 8, background: C.accent, marginBottom: 40 }} />
         {paragraphs.map((p, i) => (
-          <div key={i} style={{ display: "flex", fontSize: 40, lineHeight: 1.3, fontWeight: 500, color: "#ffffff", textAlign: "right", marginBottom: 28 }}>
+          <div key={i} style={{ display: "flex", fontSize: size, lineHeight: 1.16, fontWeight: 700, color: "#ffffff", textAlign: "right", letterSpacing: "-0.015em", marginBottom: Math.round(size * 0.5) }}>
             {p}
           </div>
         ))}
       </div>
-      <div style={{ position: "absolute", right: PAD, bottom: 190, width: 600, display: "flex", background: C.accent, padding: "34px 40px", fontSize: 36, lineHeight: 1.25, fontWeight: 700, color: "#ffffff" }}>
+      <div style={{ position: "absolute", right: PAD, bottom: 180, width: 620, display: "flex", background: C.accent, padding: "40px 44px", fontSize: 42, lineHeight: 1.2, fontWeight: 700, color: "#ffffff", letterSpacing: "-0.01em" }}>
         {input.cta}
       </div>
       <div style={{ position: "absolute", left: 0, right: 0, bottom: 70, display: "flex", justifyContent: "center" }}>
@@ -288,11 +311,28 @@ export function editorialClosing(author: Author, input: { text: string; cta: str
   );
 }
 
+/** Foto recortada no tamanho pedido, em JPEG (para guardar e redesenhar a lâmina depois). */
+export function fitJpeg(bytes: Uint8Array, width: number, height: number): Promise<Buffer> {
+  return sharp(Buffer.from(bytes)).resize(width, height, { fit: "cover", position: "attention" }).jpeg({ quality: 88 }).toBuffer();
+}
+
 /** Foto já recortada para os tamanhos do formato editorial. */
 export async function fitImage(bytes: Uint8Array, width: number, height: number): Promise<string | null> {
   try {
-    const buf = await sharp(Buffer.from(bytes)).resize(width, height, { fit: "cover", position: "attention" }).jpeg({ quality: 88 }).toBuffer();
-    return `data:image/jpeg;base64,${buf.toString("base64")}`;
+    return `data:image/jpeg;base64,${(await fitJpeg(bytes, width, height)).toString("base64")}`;
+  } catch {
+    return null;
+  }
+}
+
+/** Imagem já guardada (URL) como data URL, para desenhar a lâmina de novo. */
+export async function urlData(url: string | null | undefined): Promise<string | null> {
+  if (!url) return null;
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(20_000) });
+    if (!res.ok) return null;
+    const type = res.headers.get("content-type") || "image/jpeg";
+    return `data:${type};base64,${Buffer.from(await res.arrayBuffer()).toString("base64")}`;
   } catch {
     return null;
   }

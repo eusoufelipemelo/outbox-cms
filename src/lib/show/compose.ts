@@ -10,7 +10,8 @@ import { publishIgPost, upload } from "@/lib/instagram/compose";
 import { igAccount } from "@/lib/instagram/oauth";
 import { latestAiNews, POLITICAL, type NewsItem } from "./news";
 import { programById, programFor, type Program } from "./programs";
-import { avatarData, editorialClosing, editorialCover, editorialSlide, EDITORIAL_COVER, EDITORIAL_IMAGE, fitImage, photoData, tweetImage, tweetSlide, type Author, type TweetSlide } from "./art";
+import { avatarData, editorialClosing, editorialCover, editorialSlide, EDITORIAL_COVER, EDITORIAL_IMAGE, fitJpeg, photoData, tweetJpeg, tweetSlide, urlData, type Author } from "./art";
+import { IG_CAROUSEL_MAX, type SlideSpec } from "./spec";
 
 /**
  * Programa diário do Instagram da OutBox: um carrossel no formato tweet por dia, com o programa
@@ -95,6 +96,8 @@ function clean(text: string, max: number, program?: string): string {
   let t = text.replace(/\*\*?|__|#{1,6}\s/g, "").replace(/\s+/g, " ").trim();
   if (program) t = t.replace(new RegExp(`^${program.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[:!.\\s-]*`, "i"), "").trim();
   t = t.replace(/^(o caso|o detalhe que importa|fechamento|resumo|contexto|minha opini[aã]o|gancho|capa)\s*:\s*/i, "");
+  // "Mito ou Verdade? Comenta aí." sem o nome do quadro virava "? Comenta aí." (e a lâmina saía com um "?" solto)
+  t = t.replace(/^[\s?!.,;:—–-]+/, "");
   t = t.charAt(0).toUpperCase() + t.slice(1);
   if (t.length <= max) return t;
   // passou do limite: fica com as frases inteiras que cabem; nunca corta no meio com reticências
@@ -105,6 +108,11 @@ function clean(text: string, max: number, program?: string): string {
     out += sn;
   }
   return out.trim() || t.slice(0, t.lastIndexOf(" ", max)).replace(/[,;:\s]+$/, "");
+}
+
+/** Texto de verdade (pelo menos 3 palavras), não só pontuação ou um pedaço solto. */
+function meaningful(t: string | null | undefined): boolean {
+  return (t?.match(/\p{L}{2,}/gu)?.length ?? 0) >= 3;
 }
 
 function slideText(s: { text: string; bold: string }, program: string): { text: string; bold: string } {
@@ -171,7 +179,8 @@ function repeats(p: PostDraft): boolean {
 }
 
 async function writePost(program: Program, ctx: ShowContext, news: NewsItem[], used: string[], strict: boolean, repeat = false): Promise<PostDraft> {
-  const [min, max] = program.slides;
+  const max = Math.min(program.slides[1], IG_CAROUSEL_MAX - 2);
+  const min = Math.min(program.slides[0], max);
   return generate(
     postSchema,
     {
@@ -189,7 +198,7 @@ Sem markdown: nada de asteriscos, títulos ou rótulos. O negrito é o campo "bo
 Português do Brasil correto.`,
       user: `Quadro de hoje: ${program.name}
 O que o quadro faz: ${program.brief}
-Quantidade de lâminas de conteúdo: ${min} a ${max} (fora a capa e o fechamento).
+Quantidade de lâminas de conteúdo: ${min === max ? `exatamente ${max}` : `${min} a ${max}`} (fora a capa e o fechamento). Cada uma com uma informação nova.
 Formato de hoje: ${program.format === "capa" ? "EDITORIAL (capa com foto e manchete gigante; lâminas com título laranja, texto curto e a frase de impacto em laranja). Capriche na manchete e nos títulos. O campo cover não é usado" : "TWEET (a capa é o campo cover; manchete e títulos não aparecem)"}.
 Frase de fechamento sugerida: ${program.closing}
 Evite repetir estes posts recentes: ${used.join(" | ") || "nenhum"}
@@ -197,7 +206,7 @@ ${program.news ? `\nNotícias de IA das últimas horas (use só estas):\n${newsB
 
 Escreva o carrossel.`,
     },
-    { maxTokens: 6000, timeoutMs: 150_000, effort: "medium", task: "programa" },
+    { maxTokens: 10_000, timeoutMs: 200_000, effort: "medium", task: "programa" },
   );
 }
 
@@ -205,17 +214,69 @@ Escreva o carrossel.`,
  * Book fotográfico do Felipe: fotos na Mídia do cliente OutBox com "book felipe" na descrição.
  * Cada fechamento usa uma diferente, evitando as usadas nos últimos posts. Sem book, usa a foto do perfil.
  */
-async function bookPhoto(clientId: string): Promise<{ id: string; data: string } | null> {
+async function bookPhoto(clientId: string, avoid: string[] = []): Promise<{ id: string; url: string; data: string } | null> {
   const { data } = await db().from("media").select("id, url").eq("client_id", clientId).ilike("alt", "%book felipe%").limit(200);
   const all = (data ?? []) as { id: string; url: string }[];
   if (!all.length) return null;
   const { data: recent } = await db().from("ig_posts").select("slides").eq("client_id", clientId).eq("source", "show").order("created_at", { ascending: false }).limit(Math.min(10, Math.max(1, all.length - 1)));
   const used = new Set(((recent ?? []) as { slides: { photo_id?: string }[] }[]).flatMap((r) => r.slides.map((sl) => sl.photo_id).filter(Boolean) as string[]));
+  for (const id of avoid) used.add(id);
   const pool = all.filter((m) => !used.has(m.id));
   const pickFrom = pool.length ? pool : all;
   const chosen = pickFrom[Math.floor(Math.random() * pickFrom.length)];
   const img = await photoData(chosen.url);
-  return img ? { id: chosen.id, data: img } : null;
+  return img ? { id: chosen.id, url: chosen.url, data: img } : null;
+}
+
+const CLOSING_CTA = "Quer minha ajuda para colocar IA no seu negócio? Link na bio.";
+
+/** Foto de capa do editorial: still-life realista do objeto que simboliza o assunto, sem texto. */
+function coverPrompt(object: string, authorName: string): string {
+  return `Photorealistic moody studio still-life photograph of ${imagePrompt(object, authorName).replace(/ Anonymous generic people only.*$/, "")}, large and centered in the upper half of the frame, dramatic soft side light, a subtle warm orange (#F15532) rim light, deep charcoal background fading to near-black at the bottom, shallow depth of field. No people. Plain unbranded surfaces. The image contains no text, no letters, no numbers, no signs, no logos and no screens.`;
+}
+
+/** Gera a foto de apoio já no tamanho da lâmina, guarda e devolve a URL. */
+async function makeSupportImage(clientId: string, scene: string, authorName: string, look: "show" | "meme", editorial: boolean): Promise<string> {
+  const style = look === "meme" ? MEME_IMAGE_STYLE : SHOW_IMAGE_STYLE;
+  const { bytes } = await generateImage({ prompt: `${imagePrompt(scene, authorName)} Generic unbranded objects only.${style}`, aspect: editorial ? "3:2" : "16:9", size: "1K", signal: AbortSignal.timeout(150_000) });
+  const buf = editorial ? await fitJpeg(bytes, EDITORIAL_IMAGE.width * 2, EDITORIAL_IMAGE.height * 2) : await tweetJpeg(bytes);
+  return upload(clientId, buf, "programa-foto");
+}
+
+/** Gera a foto da capa do editorial, guarda e devolve a URL. */
+async function makeCoverImage(clientId: string, object: string, authorName: string): Promise<string> {
+  const { bytes } = await generateImage({ prompt: coverPrompt(object, authorName), aspect: "4:3", size: "2K", signal: AbortSignal.timeout(150_000) });
+  return upload(clientId, await fitJpeg(bytes, EDITORIAL_COVER.width, EDITORIAL_COVER.height), "programa-capa-foto");
+}
+
+/** Desenha uma lâmina a partir da receita guardada. */
+export async function renderSpec(spec: SlideSpec, author: Author): Promise<Buffer> {
+  switch (spec.kind) {
+    case "cover":
+      return editorialCover(author, { headline: spec.headline, kicker: spec.kicker, image: await urlData(spec.image) });
+    case "editorial":
+      return editorialSlide({ title: spec.title, text: spec.text, highlight: spec.highlight, image: await urlData(spec.image) }, spec.dark, spec.imageFirst);
+    case "closing": {
+      const photo = spec.photo ? await photoData(spec.photo) : null;
+      return editorialClosing(photo ? { ...author, photo } : author, { text: spec.text, cta: spec.cta });
+    }
+    case "tweet":
+      return tweetSlide(author, spec.program, { text: spec.text, bold: spec.bold, image: await urlData(spec.image) }, spec.index, spec.total);
+  }
+}
+
+/** Título e texto curtos da lâmina, para as listas do CMS. */
+function slideLabel(spec: SlideSpec, programName: string, i: number): { title: string; text: string } {
+  switch (spec.kind) {
+    case "cover":
+      return { title: `${programName}: ${spec.headline}`, text: "" };
+    case "editorial":
+      return { title: clean(spec.title, 40), text: clean(spec.text, 90) };
+    case "closing":
+      return { title: spec.text.slice(0, 90), text: "" };
+    case "tweet":
+      return { title: i === 0 ? `${programName}: ${spec.text.slice(0, 90)}` : spec.text.slice(0, 90), text: spec.bold ?? "" };
+  }
 }
 
 /** Gera um post do programa e guarda em ig_posts (source "show"). */
@@ -250,29 +311,27 @@ export async function createShowPost(input: { program?: Program; status: "draft"
 
   // editorial: capa com foto + manchete e lâminas claras/escuras; tweet: tudo no formato tweet
   const isCapa = program.format === "capa";
-  const slides = isCapa ? out.slides.slice(0, max) : [out.cover, ...out.slides.slice(0, max)];
-  const style = program.id === "meme" ? MEME_IMAGE_STYLE : SHOW_IMAGE_STYLE;
-  // no editorial só algumas lâminas levam foto (a 1ª, a 2ª e a última), como no modelo de referência
-  const wantsImage = (i: number) => !isCapa || i === 0 || i === 1 || (i === slides.length - 1 && slides.length > 3);
+  const look: "show" | "meme" = program.id === "meme" ? "meme" : "show";
+  // nunca passa de 10 itens (limite da API do Instagram): capa + conteúdo + fechamento
+  const room = IG_CAROUSEL_MAX - 2;
+  const raw = isCapa ? out.slides.slice(0, room) : [out.cover, ...out.slides].slice(0, room);
+  // só entra lâmina com texto de verdade (nada de lâmina com um "?" solto)
+  const slides = raw.map((sl) => ({ sl, t: slideText(sl, program.name) })).filter(({ t }) => meaningful(t.text));
+  if (slides.length < 2) throw new Error("O texto do post saiu incompleto; nada foi publicado.");
+  // no editorial metade das lâminas leva foto (as 3 primeiras, as pares e a última); no tweet, todas
+  const wantsImage = (i: number) => !isCapa || i <= 2 || i % 2 === 0 || i === slides.length - 1;
   const images: (string | null)[] = new Array(slides.length).fill(null);
-  let coverPhoto: string | null = null;
+  let coverImage: string | null = null;
   const jobs: (() => Promise<void>)[] = [];
-  slides.forEach((sl, i) => {
+  slides.forEach(({ sl }, i) => {
     if (!wantsImage(i)) return;
     jobs.push(async () => {
-      const { bytes } = await generateImage({ prompt: `${imagePrompt(sl.image_prompt, ctx.author.name)} Generic unbranded objects only.${style}`, aspect: isCapa ? "3:2" : "16:9", size: "1K", signal: AbortSignal.timeout(150_000) });
-      images[i] = isCapa ? await fitImage(bytes, EDITORIAL_IMAGE.width * 2, EDITORIAL_IMAGE.height * 2) : await tweetImage(bytes);
+      images[i] = await makeSupportImage(ctx.clientId, sl.image_prompt, ctx.author.name, look, isCapa);
     });
   });
   if (isCapa) {
     jobs.unshift(async () => {
-      const { bytes } = await generateImage({
-        prompt: `Photorealistic moody studio still-life photograph of ${imagePrompt(out.cover_image_prompt, ctx.author.name).replace(/ Anonymous generic people only.*$/, "")}, large and centered in the upper half of the frame, dramatic soft side light, a subtle warm orange (#F15532) rim light, deep charcoal background fading to near-black at the bottom, shallow depth of field. No people. Plain unbranded surfaces. The image contains no text, no letters, no numbers, no signs, no logos and no screens.`,
-        aspect: "4:3",
-        size: "2K",
-        signal: AbortSignal.timeout(150_000),
-      });
-      coverPhoto = await fitImage(bytes, EDITORIAL_COVER.width, EDITORIAL_COVER.height);
+      coverImage = await makeCoverImage(ctx.clientId, out.cover_image_prompt, ctx.author.name);
     });
   }
   let next = 0;
@@ -284,32 +343,41 @@ export async function createShowPost(input: { program?: Program; status: "draft"
   }
   await Promise.all([worker(), worker(), worker()]);
 
-  const closingText = clean(out.closing, 160, program.name) || program.closing;
-  const content: TweetSlide[] = [
-    ...slides.map((sl, i) => ({ ...slideText(sl, program.name), image: images[i] })),
-    { text: closingText, bold: `Segue @${ctx.author.handle} para não perder o próximo programa.`, image: null },
-  ];
+  // o fechamento não passa pelo corte do nome do quadro ("Mito ou verdade? Comenta aí." é a frase inteira)
+  const closingClean = clean(out.closing, 160);
+  const closingText = meaningful(closingClean) ? closingClean : program.closing;
   // a capa nunca sai sem manchete: se a IA não mandar, usa o gancho da capa ou o título da 1ª lâmina
   const headline = (clean(out.headline, 110, program.name) || clean(out.cover.bold, 110, program.name) || clean(out.slides[0]?.title ?? "", 110) || program.name)
     .replace(/[.!"“”]+$/g, "")
     .replace(/^["“]/, "");
   if (!out.headline?.trim()) console.warn("[programa] manchete veio vazia; usando a reserva:", headline);
   const firstSource = out.sources.map((u) => news.find((n) => n.link === u)?.source).find(Boolean);
-  let buffers: Buffer[];
   const book = isCapa ? await bookPhoto(ctx.clientId).catch(() => null) : null;
+
+  let specs: SlideSpec[];
   if (isCapa) {
-    buffers = await Promise.all([
-      editorialCover(ctx.author, { headline, kicker: firstSource ? `${program.name} | Fonte: ${firstSource}` : program.name, image: coverPhoto }),
-      ...slides.map((sl, i) => {
-        const t = slideText(sl, program.name);
-        return editorialSlide({ title: clean(sl.title, 70).replace(/[.]+$/, ""), text: t.text, highlight: t.bold, image: images[i] }, i % 2 === 1, i % 2 === 1);
-      }),
-      editorialClosing(book ? { ...ctx.author, photo: book.data } : ctx.author, { text: closingText, cta: "Quer minha ajuda para colocar IA no seu negócio? Link na bio." }),
-    ]);
+    specs = [
+      { kind: "cover", headline, kicker: firstSource ? `${program.name} | Fonte: ${firstSource}` : program.name, image: coverImage, prompt: out.cover_image_prompt },
+      ...slides.map(({ sl, t }, i): SlideSpec => ({
+        kind: "editorial",
+        title: clean(sl.title, 70).replace(/[.]+$/, ""),
+        text: t.text,
+        highlight: t.bold,
+        image: images[i],
+        prompt: sl.image_prompt,
+        dark: i % 2 === 1,
+        imageFirst: i % 2 === 1,
+      })),
+      { kind: "closing", text: closingText, cta: CLOSING_CTA, photo: book?.url ?? null, photoId: book?.id ?? null },
+    ];
   } else {
-    const total = content.length;
-    buffers = await Promise.all(content.map((sl, i) => tweetSlide(ctx.author, program.name, sl, i + 1, total)));
+    const total = slides.length + 1;
+    specs = [
+      ...slides.map(({ sl, t }, i): SlideSpec => ({ kind: "tweet", text: t.text, bold: t.bold, image: images[i], prompt: sl.image_prompt, program: program.name, look, index: i + 1, total })),
+      { kind: "tweet", text: closingText, bold: `Segue @${ctx.author.handle} para não perder o próximo programa.`, image: null, program: program.name, look, index: total, total },
+    ];
   }
+  const buffers = await Promise.all(specs.map((sp) => renderSpec(sp, ctx.author)));
   const urls = await Promise.all(buffers.map((b, i) => upload(ctx.clientId, b, `programa-${program.id}-${i + 1}`)));
 
   const sources = out.sources.filter((u) => news.some((n) => n.link === u));
@@ -326,11 +394,12 @@ export async function createShowPost(input: { program?: Program; status: "draft"
     .replace(/\n{3,}/g, "\n\n")
     .trim();
   const caption = `${body}${sourceLine}\n\n#${program.name.replace(/\s+/g, "")} ${tags.map((t) => `#${t}`).join(" ")}`.slice(0, 2200);
-  const meta = (
-    isCapa
-      ? [{ title: `${program.name}: ${headline}`, text: "" }, ...slides.map((sl) => ({ title: clean(sl.title, 40), text: clean(sl.text, 90) })), { title: closingText.slice(0, 90), text: "" }]
-      : content.map((sl, i) => ({ title: i === 0 ? `${program.name}: ${sl.text.slice(0, 90)}` : sl.text.slice(0, 90), text: sl.bold ?? "" }))
-  ).map((m, i, arr) => ({ url: urls[i], ...m, ...(book && i === arr.length - 1 ? { photo_id: book.id } : {}) }));
+  const meta = specs.map((spec, i) => ({
+    url: urls[i],
+    ...slideLabel(spec, program.name, i),
+    spec,
+    ...(spec.kind === "closing" && spec.photoId ? { photo_id: spec.photoId } : {}),
+  }));
 
   const { data, error } = await db()
     .from("ig_posts")
@@ -346,7 +415,7 @@ export async function createShowPost(input: { program?: Program; status: "draft"
     .select("id")
     .single();
   if (error || !data) throw new Error(`Não foi possível salvar o post: ${error?.message ?? "sem retorno"}`);
-  return { id: (data as { id: string }).id, urls, title: meta[0].title, program };
+  return { id: (data as { id: string }).id, urls, title: meta[0].title ?? program.name, program };
 }
 
 // ---------- Agenda: gera 1 hora antes, manda para o veto no Telegram, publica no horário ----------
