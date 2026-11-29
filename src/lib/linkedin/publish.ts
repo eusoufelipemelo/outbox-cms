@@ -4,10 +4,24 @@ import { db } from "@/lib/supabase/admin";
 import { aiEnabled, generate } from "@/lib/ai/server";
 import { plainText } from "@/lib/ai/sanitize";
 import { siteArticleUrl } from "@/lib/delivery/urls";
-import { createArticlePost, hashtag, LinkedInError, littleText, uploadImage } from "./api";
-import { liConnection } from "./oauth";
+import { createArticlePost, hashtag, LinkedInError, littleText, postUrl, uploadImage } from "./api";
+import { pick } from "@/lib/settings-store";
+import { loadSettings } from "@/lib/settings";
+import { liConnection, liMemberUrn } from "./oauth";
 
 type Page = { id: string; org_urn: string; name: string };
+
+/** Cliente da própria OutBox: os artigos dele podem ir para o perfil pessoal de quem conectou. */
+export async function houseClientId(): Promise<string | null> {
+  const { data } = await db().from("clients").select("id").ilike("name", "OutBox%").neq("status", "archived").limit(1).maybeSingle();
+  return (data as { id: string } | null)?.id ?? null;
+}
+
+/** Para onde vão os artigos da OutBox (Painel admin → LinkedIn). Padrão: o perfil pessoal. */
+export function houseArticleTarget(): "perfil" | "pagina" | "ambos" {
+  const v = pick("outbox_blog_linkedin");
+  return v === "pagina" || v === "ambos" ? v : "perfil";
+}
 
 const draftSchema = z.object({
   text: z.string().describe("Texto do post, em português do Brasil, sem links e sem hashtags."),
@@ -18,6 +32,7 @@ const draftSchema = z.object({
 async function compose(
   post: { title: string; excerpt: string | null; answer_summary: string | null },
   client: { name: string; segment: string | null; tone_of_voice: string | null } | null,
+  person?: string | null,
 ): Promise<string> {
   const summary = plainText(post.answer_summary || post.excerpt || "");
   if (aiEnabled()) {
@@ -25,8 +40,12 @@ async function compose(
       const out = await generate(
         draftSchema,
         {
-          system: `Você escreve posts para a página de empresa de ${client?.name ?? "uma empresa"}${client?.segment ? ` (${client.segment})` : ""} na LinkedIn. ${client?.tone_of_voice ? `Tom de voz: ${client.tone_of_voice}.` : "Tom profissional e próximo."}
-Regras: comece com uma frase que prenda a atenção de quem decide a compra; depois 2 a 4 parágrafos curtos com o que o leitor aprende no artigo; termine convidando a ler o artigo completo no link abaixo. Entre 500 e 1.100 caracteres. Sem links, sem hashtags no texto, no máximo 2 emojis, sem promessas que a empresa não possa cumprir.`,
+          system: `${
+            person
+              ? `Você escreve posts para o perfil pessoal de ${person} na LinkedIn, dono da ${client?.name ?? "empresa"}${client?.segment ? ` (${client.segment})` : ""}. Escreva em primeira pessoa, como ele, contando o que aprendeu atendendo os clientes; nada de "nós da empresa" nem tom de anúncio.`
+              : `Você escreve posts para a página de empresa de ${client?.name ?? "uma empresa"}${client?.segment ? ` (${client.segment})` : ""} na LinkedIn.`
+          } ${client?.tone_of_voice ? `Tom de voz: ${client.tone_of_voice}.` : "Tom profissional e próximo."}
+NADA POLÍTICO. Regras: comece com uma frase que prenda a atenção de quem decide a compra; depois 2 a 4 parágrafos curtos com o que o leitor aprende no artigo; termine convidando a ler o artigo completo no link abaixo. Entre 500 e 1.100 caracteres. Sem links, sem hashtags no texto, no máximo 2 emojis, sem promessas que a empresa não possa cumprir.`,
           user: `Título do artigo: ${post.title}\n\nResumo: ${summary || "(sem resumo)"}\n\nEscreva o post.`,
         },
         { maxTokens: 1500, timeoutMs: 60_000, effort: "low", task: "apoio" },
@@ -44,7 +63,11 @@ Regras: comece com uma frase que prenda a atenção de quem decide a compra; dep
  * Publica um artigo que já está no ar nas páginas da LinkedIn ligadas ao cliente:
  * texto adaptado, cartão do artigo com a capa e link para o blog.
  */
-export async function publishArticleToLinkedIn(postId: string, opts: { pageIds?: string[] } = {}): Promise<{ sent: number; failed: number; message: string }> {
+export async function publishArticleToLinkedIn(
+  postId: string,
+  opts: { pageIds?: string[]; target?: "perfil" | "pagina" | "ambos" } = {},
+): Promise<{ sent: number; failed: number; message: string; url?: string }> {
+  await loadSettings();
   if (!liConnection().connected) return { sent: 0, failed: 0, message: "LinkedIn não conectada." };
 
   const { data: post } = await db().from("posts").select("id, title, excerpt, answer_summary, cover_image_url, slug").eq("id", postId).maybeSingle();
@@ -66,43 +89,65 @@ export async function publishArticleToLinkedIn(postId: string, opts: { pageIds?:
   const url = first.external_url ?? siteArticleUrl(first.site!, first.slug ?? p.slug);
   const clientId = first.site!.client_id;
 
-  let query = db().from("li_pages").select("id, org_urn, name").eq("client_id", clientId);
-  if (opts.pageIds?.length) query = query.in("id", opts.pageIds);
-  const { data: rows } = await query;
-  const pages = (rows ?? []) as Page[];
-  if (!pages.length) return { sent: 0, failed: 0, message: "Nenhuma página da LinkedIn ligada a este cliente." };
+  // artigos da OutBox: perfil pessoal, página ou os dois (Painel admin → LinkedIn); clientes: só a página
+  const house = clientId === (await houseClientId());
+  const target = opts.pageIds?.length ? "pagina" : house ? (opts.target ?? houseArticleTarget()) : "pagina";
+
+  type Dest = { author: string; label: string; pageId?: string };
+  const dests: Dest[] = [];
+  if (target !== "pagina") {
+    const me = liMemberUrn();
+    if (!me) return { sent: 0, failed: 0, message: "Para postar no seu perfil, conecte a LinkedIn de novo (LinkedIn → Desconectar e Conectar LinkedIn)." };
+    dests.push({ author: me, label: "seu perfil" });
+  }
+  if (target !== "perfil") {
+    let query = db().from("li_pages").select("id, org_urn, name").eq("client_id", clientId);
+    if (opts.pageIds?.length) query = query.in("id", opts.pageIds);
+    const { data: rows } = await query;
+    for (const page of (rows ?? []) as Page[]) dests.push({ author: page.org_urn, label: page.name, pageId: page.id });
+  }
+  if (!dests.length) return { sent: 0, failed: 0, message: "Nenhuma página da LinkedIn ligada a este cliente." };
 
   const { data: client } = await db().from("clients").select("name, segment, tone_of_voice").eq("id", clientId).maybeSingle();
-  const commentary = await compose(p, client as { name: string; segment: string | null; tone_of_voice: string | null } | null);
+  const c = client as { name: string; segment: string | null; tone_of_voice: string | null } | null;
+  const pageText = dests.some((d) => d.pageId) ? await compose(p, c) : "";
+  const personText = dests.some((d) => !d.pageId) ? await compose(p, c, liConnection().name ?? "Felipe Melo") : "";
   const description = plainText(p.excerpt || p.answer_summary || "").slice(0, 300);
 
   let sent = 0;
   let failed = 0;
   let lastError = "";
-  for (const page of pages) {
+  let link: string | undefined;
+  for (const dest of dests) {
     try {
       let thumbnail: string | null = null;
       if (p.cover_image_url) {
         try {
-          thumbnail = await uploadImage(page.org_urn, p.cover_image_url);
+          thumbnail = await uploadImage(dest.author, p.cover_image_url);
         } catch (err) {
           // sem capa o post sai assim mesmo, só com o cartão do link
-          console.warn(`[linkedin] capa não enviada (${page.name}):`, err instanceof Error ? err.message : err);
+          console.warn(`[linkedin] capa não enviada (${dest.label}):`, err instanceof Error ? err.message : err);
         }
       }
-      const urn = await createArticlePost({ author: page.org_urn, commentary, url, title: p.title, description, thumbnail });
-      await db().from("li_posts").insert({ page_id: page.id, post_id: postId, li_urn: urn || null, status: "sent" });
+      const commentary = dest.pageId ? pageText : personText;
+      const urn = await createArticlePost({ author: dest.author, commentary, url, title: p.title, description, thumbnail });
+      if (dest.pageId) await db().from("li_posts").insert({ page_id: dest.pageId, post_id: postId, li_urn: urn || null, status: "sent" });
+      else console.log(`[linkedin] artigo no perfil: ${urn}`);
+      if (urn) link ??= postUrl(urn);
       sent++;
     } catch (err) {
       lastError = err instanceof Error ? err.message : "falha";
-      await db().from("li_posts").insert({ page_id: page.id, post_id: postId, status: "failed", error: lastError.slice(0, 500) });
+      if (dest.pageId) await db().from("li_posts").insert({ page_id: dest.pageId, post_id: postId, status: "failed", error: lastError.slice(0, 500) });
+      else console.error(`[linkedin] artigo no perfil: ${lastError}`);
       failed++;
       if (err instanceof LinkedInError && (err.status === 401 || err.status === 429)) break;
     }
   }
+  const where = dests.length === 1 ? dests[0].label : `${sent} destino(s)`;
   return {
     sent,
     failed,
-    message: failed ? `${sent} publicado(s), ${failed} com falha: ${lastError}` : `Publicado em ${sent} página(s) da LinkedIn`,
+    url: link,
+    message: failed ? `${sent} publicado(s), ${failed} com falha: ${lastError}` : `Artigo publicado na LinkedIn (${where})`,
   };
 }

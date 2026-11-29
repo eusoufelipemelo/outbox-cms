@@ -9,6 +9,8 @@ import { PageHeader } from "@/components/ui/panel";
 import { Badge } from "@/components/ui/badge";
 import { LiConnect } from "@/components/linkedin/li-connect";
 import { LiPageCard } from "@/components/linkedin/page-card";
+import { LiProfileCard } from "@/components/linkedin/profile-card";
+import { houseArticleTarget, houseClientId } from "@/lib/linkedin/publish";
 import { formatDate, formatDateTime } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "LinkedIn" };
@@ -16,7 +18,7 @@ export const metadata: Metadata = { title: "LinkedIn" };
 const ERRORS: Record<string, string> = {
   configuracao: "Falta o Client ID e o Client Secret da LinkedIn no Painel admin.",
   negado: "A conexão foi cancelada na tela da LinkedIn.",
-  escopo: "A LinkedIn ainda não liberou uma das permissões. No app do CMS em LinkedIn Developers → Products, confira se \"Share on LinkedIn\" e \"Community Management API\" estão ativos.",
+  escopo: "A LinkedIn ainda não liberou uma das permissões. No app do CMS em LinkedIn Developers → Products, confira se o Community Management API está ativo.",
   estado: "A conexão expirou ou veio de outra aba. Clique em Conectar LinkedIn de novo.",
   token: "A LinkedIn não devolveu a autorização. Confira o Client ID, o Client Secret e o endereço de retorno no app.",
 };
@@ -47,6 +49,16 @@ export default async function LinkedInPage({ searchParams }: PageProps<"/linkedi
     })
     .filter((p) => (seen.has(p.id) ? false : (seen.add(p.id), true)));
 
+  const houseId = status.connected ? await houseClientId() : null;
+  const housePosts = posts.filter((p) => p.client_id === houseId);
+  const target = houseArticleTarget();
+  const targetNote =
+    target === "perfil"
+      ? "Cada artigo da OutBox que entra no ar vem para o seu perfil."
+      : target === "ambos"
+        ? "Cada artigo da OutBox que entra no ar vem para o seu perfil e para a página da OutBox."
+        : "Hoje os artigos da OutBox vão para a página da empresa (Painel admin → LinkedIn), mas você pode mandar um para o perfil aqui.";
+
   const error = typeof sp.erro === "string" ? ERRORS[sp.erro] : null;
   const unlinked = pages.filter((p) => !p.client_id).length;
 
@@ -54,7 +66,7 @@ export default async function LinkedInPage({ searchParams }: PageProps<"/linkedi
     <>
       <PageHeader
         title="LinkedIn"
-        description="As páginas de empresa dos clientes: cada artigo aprovado vira post com texto adaptado, capa e link para o blog."
+        description="Seu perfil e as páginas de empresa dos clientes: cada artigo aprovado vira post com texto adaptado, capa e link para o blog."
         actions={status.configured ? <LiConnect connected={status.connected} name={status.name} isAdmin={user.role === "admin"} /> : null}
       />
 
@@ -86,7 +98,11 @@ export default async function LinkedInPage({ searchParams }: PageProps<"/linkedi
             administradora da página da empresa dele.
           </p>
         </section>
-      ) : pages.length === 0 ? (
+      ) : null}
+
+      {status.connected && houseId ? <LiProfileCard name={status.name ?? "Você"} posts={housePosts} target={targetNote} /> : null}
+
+      {!status.configured || !status.connected ? null : pages.length === 0 ? (
         <section className="rounded-[var(--radius-panel)] border border-dashed border-line-strong bg-surface p-8">
           <p className="text-[15px] font-semibold text-ink">Nenhuma página ainda</p>
           <p className="mt-1 text-sm text-muted">

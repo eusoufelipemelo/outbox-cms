@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "@/lib/supabase/admin";
-import { publishArticleToLinkedIn } from "./publish";
+import { houseArticleTarget, houseClientId, publishArticleToLinkedIn } from "./publish";
 import { liConnection } from "./oauth";
 
 /**
@@ -17,9 +17,11 @@ export async function alsoOnLinkedInForClient(clientId: string, postId: string):
   const { data: client } = await db().from("clients").select("svc_blog_gbp, svc_linkedin").eq("id", clientId).maybeSingle();
   const c = client as { svc_blog_gbp?: boolean; svc_linkedin?: boolean } | null;
   if (!c?.svc_blog_gbp || !c.svc_linkedin) return null;
-  if (!liConnection().connected) return "LinkedIn: a conta da OutBox ainda não está conectada.";
+  if (!liConnection().connected) return "LinkedIn: a conta ainda não está conectada.";
+  // a OutBox pode postar no perfil pessoal mesmo sem página ligada
+  const toProfile = clientId === (await houseClientId()) && houseArticleTarget() !== "pagina";
   const { count } = await db().from("li_pages").select("id", { count: "exact", head: true }).eq("client_id", clientId);
-  if (!count) return null;
+  if (!count && !toProfile) return null;
   try {
     const r = await publishArticleToLinkedIn(postId);
     return r.sent && !r.failed ? null : `LinkedIn: ${r.message}`;

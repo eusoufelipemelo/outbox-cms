@@ -67,6 +67,14 @@ export async function publishToLinkedIn(pageId: string, postId: string): Promise
   return r.sent ? { ok: true, message: r.message } : { ok: false, error: r.message };
 }
 
+/** Artigo da OutBox no perfil pessoal de quem conectou. */
+export async function publishArticleToProfile(postId: string): Promise<ActionResult> {
+  await requireUser();
+  if (!postId) return { ok: false, error: "Escolha um artigo no ar." };
+  const r = await publishArticleToLinkedIn(postId, { target: "perfil" });
+  return r.sent ? { ok: true, message: r.message } : { ok: false, error: r.message };
+}
+
 export async function disconnectLinkedIn(): Promise<ActionResult> {
   await requireAdmin();
   await liDisconnect();

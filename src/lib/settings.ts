@@ -197,6 +197,16 @@ export const GROUPS: Group[] = [
     fields: [
       { key: "linkedin_client_id", label: "Client ID", placeholder: "Letras e números, como 86abc123xyz" },
       { key: "linkedin_client_secret", label: "Client Secret", secret: true },
+      {
+        key: "outbox_blog_linkedin",
+        label: "Artigos do blog da OutBox",
+        hint: "Para onde vai cada artigo da OutBox que entra no ar. Os artigos dos clientes vão sempre para a página da empresa deles.",
+        options: [
+          { value: "", label: "No meu perfil" },
+          { value: "pagina", label: "Na página da OutBox" },
+          { value: "ambos", label: "No perfil e na página" },
+        ],
+      },
     ],
   },
   {
