@@ -167,3 +167,39 @@ export async function createArticlePost(input: {
 export function postUrl(urn: string): string {
   return `https://www.linkedin.com/feed/update/${urn}/`;
 }
+
+/** Envia um PDF (carrossel) e devolve o URN do documento. */
+export async function uploadDocument(ownerUrn: string, pdf: Buffer): Promise<string> {
+  const { data } = await call<{ value?: { uploadUrl?: string; document?: string } }>("/documents?action=initializeUpload", {
+    method: "POST",
+    body: JSON.stringify({ initializeUploadRequest: { owner: ownerUrn } }),
+  });
+  const uploadUrl = data.value?.uploadUrl;
+  const document = data.value?.document;
+  if (!uploadUrl || !document) throw new LinkedInError("A LinkedIn não liberou o envio do carrossel.", 502);
+  const put = await fetch(uploadUrl, {
+    method: "PUT",
+    headers: { authorization: `Bearer ${await liAccessToken()}`, "content-type": "application/octet-stream" },
+    body: new Uint8Array(pdf),
+    signal: AbortSignal.timeout(120_000),
+  });
+  if (!put.ok) throw new LinkedInError(`A LinkedIn recusou o carrossel (HTTP ${put.status}).`, put.status);
+  return document;
+}
+
+/** Post de documento (o carrossel que passa para o lado na LinkedIn). Devolve o URN do post. */
+export async function createDocumentPost(input: { author: string; commentary: string; document: string; title: string }): Promise<string> {
+  const { headers } = await call<unknown>("/posts", {
+    method: "POST",
+    body: JSON.stringify({
+      author: input.author,
+      commentary: input.commentary.slice(0, 3000),
+      visibility: "PUBLIC",
+      distribution: { feedDistribution: "MAIN_FEED", targetEntities: [], thirdPartyDistributionChannels: [] },
+      content: { media: { title: input.title.slice(0, 200), id: input.document } },
+      lifecycleState: "PUBLISHED",
+      isReshareDisabledByAuthor: false,
+    }),
+  });
+  return headers.get("x-restli-id") ?? "";
+}

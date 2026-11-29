@@ -102,3 +102,15 @@ export async function keepIgSchedule(igPostId: string): Promise<ActionResult> {
     return { ok: false, error: err instanceof Error ? err.message : "Não foi possível manter o horário." };
   }
 }
+
+/** Manda um carrossel já publicado no Instagram também para a LinkedIn (páginas ligadas ao cliente). */
+export async function publishIgToLinkedIn(igPostId: string): Promise<ActionResult> {
+  await requireUser();
+  try {
+    const { publishCarouselToLinkedIn } = await import("@/lib/linkedin/carousel");
+    const r = await publishCarouselToLinkedIn(igPostId);
+    return r.sent ? { ok: true, message: r.message } : { ok: false, error: r.message };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "Não foi possível publicar na LinkedIn." };
+  }
+}

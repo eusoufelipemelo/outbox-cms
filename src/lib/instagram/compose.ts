@@ -139,11 +139,23 @@ Monte o carrossel, a legenda, as hashtags e o story.`,
   return { carouselId, storyId };
 }
 
+/** Programa diário: depois do Instagram, o mesmo carrossel vai para a LinkedIn (se ligado). Não atrasa nem derruba o Instagram. */
+async function alsoOnLinkedIn(igPostId: string): Promise<void> {
+  try {
+    const { publishCarouselToLinkedIn, showOnLinkedIn } = await import("@/lib/linkedin/carousel");
+    if (!showOnLinkedIn()) return;
+    const r = await publishCarouselToLinkedIn(igPostId);
+    console.log(`[programa] linkedin: ${r.message}`);
+  } catch (err) {
+    console.error("[programa] linkedin falhou:", err instanceof Error ? err.message : err);
+  }
+}
+
 /** Publica um rascunho (carrossel ou story) na conta do cliente. */
 export async function publishIgPost(igPostId: string): Promise<{ ok: boolean; message: string; permalink?: string | null }> {
-  const { data } = await db().from("ig_posts").select("id, client_id, kind, slides, caption, status").eq("id", igPostId).maybeSingle();
+  const { data } = await db().from("ig_posts").select("id, client_id, kind, slides, caption, status, source").eq("id", igPostId).maybeSingle();
   if (!data) return { ok: false, message: "Rascunho não encontrado." };
-  const row = data as { id: string; client_id: string; kind: string; slides: { url: string }[]; caption: string | null; status: string };
+  const row = data as { id: string; client_id: string; kind: string; slides: { url: string }[]; caption: string | null; status: string; source: string | null };
   if (row.status === "published") return { ok: false, message: "Este post já foi publicado." };
   const acc = await igAccount(row.client_id);
   if (!acc) return { ok: false, message: "Este cliente ainda não conectou o Instagram." };
@@ -154,6 +166,7 @@ export async function publishIgPost(igPostId: string): Promise<{ ok: boolean; me
     const urls = row.slides.map((s) => s.url);
     const r = row.kind === "story" ? await publishStory(acc, urls[0]) : await publishCarousel(acc, urls, row.caption ?? "");
     await db().from("ig_posts").update({ status: "published", ig_media_id: r.id, permalink: r.permalink, published_at: new Date().toISOString() }).eq("id", row.id);
+    if (row.source === "show" && row.kind === "carousel") void alsoOnLinkedIn(row.id);
     return { ok: true, message: row.kind === "story" ? "Story publicado" : "Post publicado no Instagram", permalink: r.permalink };
   } catch (err) {
     const message = err instanceof Error ? err.message : "Falha ao publicar no Instagram.";

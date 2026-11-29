@@ -150,6 +150,15 @@ export const GROUPS: Group[] = [
         ],
       },
       { key: "show_hour", label: "Horário de publicação (hora cheia, Brasília)", placeholder: "12", hint: "O post fica pronto e vai para o Telegram 1 hora antes." },
+      {
+        key: "show_linkedin",
+        label: "Publicar também na LinkedIn",
+        hint: "O mesmo carrossel vai para a página da OutBox na LinkedIn logo depois do Instagram.",
+        options: [
+          { value: "", label: "Ligado" },
+          { value: "off", label: "Desligado" },
+        ],
+      },
     ],
   },
   {

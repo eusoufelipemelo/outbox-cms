@@ -9,7 +9,7 @@ import { Select, Textarea } from "@/components/ui/field";
 import { Badge } from "@/components/ui/badge";
 import { ClientPicker, type PickerClient } from "@/components/ui/client-picker";
 import { formatDateTime } from "@/lib/utils";
-import { createIgDraft, deleteIgPost, disconnectIg, keepIgSchedule, publishIg, redoIgSlide, rephotoIgPost, updateIgCaption } from "@/lib/data/ig-actions";
+import { createIgDraft, deleteIgPost, disconnectIg, keepIgSchedule, publishIg, publishIgToLinkedIn, redoIgSlide, rephotoIgPost, updateIgCaption } from "@/lib/data/ig-actions";
 import type { SlideSpec } from "@/lib/show/spec";
 import { SlideEditor } from "./slide-editor";
 
@@ -292,6 +292,18 @@ export function IgBoard({ clients, articles, items }: { clients: IgClient[]; art
                 <Badge tone="ok">{it.kind === "story" ? "Story" : "Carrossel"}</Badge>
                 <span className="min-w-0 flex-1 truncate text-[14px] text-ink">{it.slides[0] && "title" in it.slides[0] ? String((it.slides[0] as { title?: string }).title ?? "") : it.clientName}</span>
                 <span className="text-[12.5px] text-faint">{formatDateTime(it.created_at)}</span>
+                {it.source === "show" && it.kind === "carousel" ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={pending}
+                    onClick={() => {
+                      if (confirm("Publicar este carrossel na página da LinkedIn ligada a este cliente?")) act(() => publishIgToLinkedIn(it.id));
+                    }}
+                  >
+                    Publicar na LinkedIn
+                  </Button>
+                ) : null}
                 {it.permalink ? (
                   <a href={it.permalink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-muted hover:text-ink">
                     Ver no Instagram
