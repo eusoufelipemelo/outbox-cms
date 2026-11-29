@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/supabase/admin";
 import { draftFromArticle, publishIgPost } from "@/lib/instagram/compose";
 import { rebuildWithPhotos } from "@/lib/instagram/rephoto";
+import { redoShowSlide, type SlidePatch } from "@/lib/show/redo";
 import type { ActionResult } from "@/lib/types";
 
 const done = () => revalidatePath("/instagram");
@@ -74,4 +75,16 @@ export async function rephotoIgPost(igPostId: string): Promise<ActionResult> {
   });
   done();
   return { ok: true, message: "Refazendo as fotos. Em alguns minutos o post atualiza e vai para aprovação." };
+}
+
+/** Refaz uma lâmina do post do programa diário (texto e/ou foto). Se o post estava agendado, continua agendado. */
+export async function redoIgSlide(igPostId: string, index: number, patch: SlidePatch): Promise<ActionResult> {
+  await requireUser();
+  try {
+    await redoShowSlide(igPostId, index, patch);
+    done();
+    return { ok: true, message: `Lâmina ${index + 1} refeita` };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "Não foi possível refazer a lâmina." };
+  }
 }

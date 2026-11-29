@@ -214,7 +214,7 @@ Escreva o carrossel.`,
  * Book fotográfico do Felipe: fotos na Mídia do cliente OutBox com "book felipe" na descrição.
  * Cada fechamento usa uma diferente, evitando as usadas nos últimos posts. Sem book, usa a foto do perfil.
  */
-async function bookPhoto(clientId: string, avoid: string[] = []): Promise<{ id: string; url: string; data: string } | null> {
+export async function bookPhoto(clientId: string, avoid: string[] = []): Promise<{ id: string; url: string; data: string } | null> {
   const { data } = await db().from("media").select("id, url").eq("client_id", clientId).ilike("alt", "%book felipe%").limit(200);
   const all = (data ?? []) as { id: string; url: string }[];
   if (!all.length) return null;
@@ -236,7 +236,7 @@ function coverPrompt(object: string, authorName: string): string {
 }
 
 /** Gera a foto de apoio já no tamanho da lâmina, guarda e devolve a URL. */
-async function makeSupportImage(clientId: string, scene: string, authorName: string, look: "show" | "meme", editorial: boolean): Promise<string> {
+export async function makeSupportImage(clientId: string, scene: string, authorName: string, look: "show" | "meme", editorial: boolean): Promise<string> {
   const style = look === "meme" ? MEME_IMAGE_STYLE : SHOW_IMAGE_STYLE;
   const { bytes } = await generateImage({ prompt: `${imagePrompt(scene, authorName)} Generic unbranded objects only.${style}`, aspect: editorial ? "3:2" : "16:9", size: "1K", signal: AbortSignal.timeout(150_000) });
   const buf = editorial ? await fitJpeg(bytes, EDITORIAL_IMAGE.width * 2, EDITORIAL_IMAGE.height * 2) : await tweetJpeg(bytes);
@@ -244,7 +244,7 @@ async function makeSupportImage(clientId: string, scene: string, authorName: str
 }
 
 /** Gera a foto da capa do editorial, guarda e devolve a URL. */
-async function makeCoverImage(clientId: string, object: string, authorName: string): Promise<string> {
+export async function makeCoverImage(clientId: string, object: string, authorName: string): Promise<string> {
   const { bytes } = await generateImage({ prompt: coverPrompt(object, authorName), aspect: "4:3", size: "2K", signal: AbortSignal.timeout(150_000) });
   return upload(clientId, await fitJpeg(bytes, EDITORIAL_COVER.width, EDITORIAL_COVER.height), "programa-capa-foto");
 }
@@ -266,7 +266,7 @@ export async function renderSpec(spec: SlideSpec, author: Author): Promise<Buffe
 }
 
 /** Título e texto curtos da lâmina, para as listas do CMS. */
-function slideLabel(spec: SlideSpec, programName: string, i: number): { title: string; text: string } {
+export function slideLabel(spec: SlideSpec, programName: string, i: number): { title: string; text: string } {
   switch (spec.kind) {
     case "cover":
       return { title: `${programName}: ${spec.headline}`, text: "" };
@@ -293,7 +293,6 @@ export async function createShowPost(input: { program?: Program; status: "draft"
     if (!news.length) throw new Error("Nenhuma notícia de IA encontrada nas fontes agora.");
   }
   const used = await recentTitles(ctx.clientId);
-  const max = program.slides[1];
 
   // regra fixa: nada político. Se o texto sair político, reescreve; se insistir, troca por um quadro sem notícia.
   let out = await writePost(program, ctx, news, used, false);

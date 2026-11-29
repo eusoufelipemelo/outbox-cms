@@ -9,7 +9,9 @@ import { Select, Textarea } from "@/components/ui/field";
 import { Badge } from "@/components/ui/badge";
 import { ClientPicker, type PickerClient } from "@/components/ui/client-picker";
 import { formatDateTime } from "@/lib/utils";
-import { createIgDraft, deleteIgPost, disconnectIg, publishIg, rephotoIgPost, updateIgCaption } from "@/lib/data/ig-actions";
+import { createIgDraft, deleteIgPost, disconnectIg, publishIg, redoIgSlide, rephotoIgPost, updateIgCaption } from "@/lib/data/ig-actions";
+import type { SlideSpec } from "@/lib/show/spec";
+import { SlideEditor } from "./slide-editor";
 
 export type IgClient = {
   id: string;
@@ -27,8 +29,10 @@ export type IgItem = {
   clientId: string;
   clientName: string;
   kind: "carousel" | "image" | "story";
-  slides: { url: string }[];
+  slides: { url: string; spec?: SlideSpec }[];
   caption: string | null;
+  source: string | null;
+  scheduled_at: string | null;
   status: "draft" | "awaiting" | "changes" | "publishing" | "published" | "failed";
   feedback: string | null;
   permalink: string | null;
@@ -43,6 +47,7 @@ export function IgBoard({ clients, articles, items }: { clients: IgClient[]; art
   const router = useRouter();
   const [articleId, setArticleId] = useState("");
   const [captions, setCaptions] = useState<Record<string, string>>({});
+  const [editing, setEditing] = useState<{ id: string; index: number } | null>(null);
   const pendingBy = new Map<string, number>();
   for (const it of items) if (it.status !== "published") pendingBy.set(it.clientId, (pendingBy.get(it.clientId) ?? 0) + 1);
   const ordered = [...clients].sort(
@@ -164,6 +169,8 @@ export function IgBoard({ clients, articles, items }: { clients: IgClient[]; art
                     <Badge tone="danger">Falhou</Badge>
                   ) : it.status === "publishing" ? (
                     <Badge tone="info">Publicando</Badge>
+                  ) : it.status === "awaiting" && it.source === "show" && it.scheduled_at ? (
+                    <Badge tone="info">Agendado para {formatDateTime(it.scheduled_at)}</Badge>
                   ) : it.status === "awaiting" ? (
                     <Badge tone="warn">Com o cliente</Badge>
                   ) : it.status === "changes" ? (
@@ -174,16 +181,47 @@ export function IgBoard({ clients, articles, items }: { clients: IgClient[]; art
                 {it.error ? <p className="mt-2 text-[13px] text-danger">{it.error}</p> : null}
                 {it.feedback ? <p className="mt-2 text-[13.5px] text-danger">Cliente pediu: {it.feedback}</p> : null}
                 <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
-                  {it.slides.map((s, i) => (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      key={s.url}
-                      src={s.url}
-                      alt={`Lâmina ${i + 1}`}
-                      className={it.kind === "story" ? "h-64 w-36 shrink-0 rounded-[10px] object-cover" : "h-48 w-[154px] shrink-0 rounded-[10px] object-cover"}
-                    />
-                  ))}
+                  {it.slides.map((s, i) => {
+                    const thumb = it.kind === "story" ? "h-64 w-36 shrink-0 rounded-[10px] object-cover" : "h-48 w-[154px] shrink-0 rounded-[10px] object-cover";
+                    const editable = Boolean(s.spec) && it.status !== "publishing";
+                    const selected = editing?.id === it.id && editing.index === i;
+                    if (!editable) {
+                      // eslint-disable-next-line @next/next/no-img-element
+                      return <img key={s.url} src={s.url} alt={`Lâmina ${i + 1}`} className={thumb} />;
+                    }
+                    return (
+                      <button
+                        key={s.url}
+                        type="button"
+                        onClick={() => setEditing(selected ? null : { id: it.id, index: i })}
+                        aria-pressed={selected}
+                        aria-label={`Refazer a lâmina ${i + 1}`}
+                        title="Clique para refazer esta lâmina"
+                        className={`relative shrink-0 rounded-[12px] p-0.5 outline-none transition focus-visible:ring-2 focus-visible:ring-ink/40 ${selected ? "ring-2 ring-ink" : "hover:ring-2 hover:ring-line"}`}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={s.url} alt="" className={thumb} />
+                        <span className="absolute bottom-2 left-2 rounded-full bg-ink/80 px-2 py-0.5 text-[11.5px] font-semibold text-surface">{i + 1}</span>
+                      </button>
+                    );
+                  })}
                 </div>
+                {it.slides.some((s) => s.spec) && editing?.id !== it.id && it.status !== "publishing" ? (
+                  <p className="mt-1 text-[12.5px] text-faint">Clique numa lâmina para trocar o texto ou a foto só dela.</p>
+                ) : null}
+                {editing?.id === it.id && it.slides[editing.index]?.spec ? (
+                  <SlideEditor
+                    key={`${it.id}-${editing.index}-${it.slides[editing.index].url}`}
+                    spec={it.slides[editing.index].spec!}
+                    index={editing.index}
+                    total={it.slides.length}
+                    preview={it.slides[editing.index].url}
+                    scheduledNote={it.status === "awaiting" && it.scheduled_at ? `O post continua agendado para ${formatDateTime(it.scheduled_at)}.` : null}
+                    pending={pending}
+                    onClose={() => setEditing(null)}
+                    onSubmit={(patch) => act(() => redoIgSlide(it.id, editing.index, patch))}
+                  />
+                ) : null}
                 {it.kind !== "story" ? (
                   <div className="mt-3">
                     <label className="text-sm font-medium text-ink" htmlFor={`cap-${it.id}`}>
@@ -209,10 +247,12 @@ export function IgBoard({ clients, articles, items }: { clients: IgClient[]; art
                     <Send className="size-3.5" aria-hidden />
                     {it.status === "failed" ? "Tentar de novo" : "Publicar agora"}
                   </Button>
-                  <Button variant="secondary" size="sm" disabled={pending || it.status === "publishing"} onClick={() => act(() => rephotoIgPost(it.id))}>
-                    <ImagePlus className="size-3.5" aria-hidden />
-                    Refazer fotos
-                  </Button>
+                  {it.source !== "show" ? (
+                    <Button variant="secondary" size="sm" disabled={pending || it.status === "publishing"} onClick={() => act(() => rephotoIgPost(it.id))}>
+                      <ImagePlus className="size-3.5" aria-hidden />
+                      Refazer fotos
+                    </Button>
+                  ) : null}
                   <Button
                     variant="ghost"
                     size="sm"
