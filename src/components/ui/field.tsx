@@ -8,7 +8,7 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
   { className, ...props },
   ref,
 ) {
-  return <input ref={ref} className={cn(control, "h-10", className)} {...props} />;
+  return <input ref={ref} className={cn(control, "h-11 lg:h-10", className)} {...props} />;
 });
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(function Textarea(
@@ -23,7 +23,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
   ref,
 ) {
   return (
-    <select ref={ref} className={cn(control, "h-10 cursor-pointer pr-8", className)} {...props}>
+    <select ref={ref} className={cn(control, "h-11 cursor-pointer pr-8 lg:h-10", className)} {...props}>
       {children}
     </select>
   );
@@ -76,7 +76,7 @@ export const PrefixInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HTML
   return (
     <div
       className={cn(
-        "flex h-10 w-full items-center rounded-[var(--radius-control)] border border-line-strong bg-surface transition-colors duration-150 hover:border-line-hover focus-within:border-ink focus-within:ring-2 focus-within:ring-brand/25 has-[input[aria-invalid=true]]:border-danger",
+        "flex h-11 w-full items-center rounded-[var(--radius-control)] lg:h-10 border border-line-strong bg-surface transition-colors duration-150 hover:border-line-hover focus-within:border-ink focus-within:ring-2 focus-within:ring-brand/25 has-[input[aria-invalid=true]]:border-danger",
         className,
       )}
     >

@@ -12,14 +12,19 @@ export const metadata: Metadata = {
   title: { default: "OutBox CMS", template: "%s · OutBox CMS" },
   description: "Crie artigos uma vez e publique no blog de cada cliente.",
   robots: { index: false, follow: false },
+  applicationName: "OutBox CMS",
+  // na tela inicial do iPhone abre como app, sem a barra do Safari
+  appleWebApp: { capable: true, title: "OutBox", statusBarStyle: "default" },
+  formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f2f3f5" },
-    { media: "(prefers-color-scheme: dark)", color: "#131416" },
+    { media: "(prefers-color-scheme: light)", color: "#f2f2f7" },
+    { media: "(prefers-color-scheme: dark)", color: "#000000" },
   ],
 };
 
@@ -32,13 +37,16 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-dvh bg-paper text-text">
         {children}
         <Toaster
-          position="bottom-right"
+          position="top-center"
+          offset={16}
+          mobileOffset={{ top: "calc(env(safe-area-inset-top) + 8px)", left: 12, right: 12 }}
           toastOptions={{
+            className: "glass",
             style: {
-              fontFamily: "var(--font-sans)",
-              borderRadius: 12,
-              border: "1px solid var(--color-line)",
-              background: "var(--color-surface)",
+              fontFamily: "-apple-system, BlinkMacSystemFont, var(--font-sans)",
+              borderRadius: 20,
+              border: "none",
+              background: "var(--glass-fill)",
               color: "var(--color-text)",
             },
           }}

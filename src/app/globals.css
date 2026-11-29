@@ -9,15 +9,15 @@
   "ação de publicar" e para marcar destino selecionado — não para decoração.
 */
 @theme {
-  --color-paper: #f2f3f5;       /* fundo do app */
+  --color-paper: #f2f2f7;       /* fundo do app (fundo agrupado do iOS) */
   --color-surface: #ffffff;     /* painéis */
-  --color-sunken: #f7f8f9;      /* áreas internas, inputs em repouso */
+  --color-sunken: #f2f2f7;      /* áreas internas, inputs em repouso */
   --color-ink: #000000;         /* títulos, logo, botão primário */
   --color-text: #1d1e22;        /* corpo */
-  --color-muted: #5c5f68;       /* texto secundário (7:1 sobre branco) */
-  --color-faint: #80838c;       /* metadados não essenciais */
-  --color-line: #e3e4e8;
-  --color-line-strong: #cdd0d6;
+  --color-muted: #5f5f66;       /* texto secundário (6,5:1 sobre branco) */
+  --color-faint: #7f7f86;       /* metadados não essenciais */
+  --color-line: #e2e2e7;
+  --color-line-strong: #cfcfd5;
   --color-line-hover: #b6b9c0;  /* borda de campo em hover */
   --color-on-ink: #ffffff;      /* texto sobre fundo ink */
   --color-ink-hover: #262626;
@@ -46,11 +46,18 @@
   --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
 
   /* raio segue a hierarquia do símbolo: caixa grande arredondada, controles menores */
-  --radius-panel: 16px;
-  --radius-control: 10px;
+  --radius-panel: 22px;
+  --radius-control: 12px;
   --radius-chip: 999px;
 
   --shadow-pop: 0 1px 2px rgb(0 0 0 / 0.04), 0 12px 32px -12px rgb(0 0 0 / 0.18);
+
+  /* Liquid Glass (só na camada de navegação: barra lateral, barras, abas e folhas) */
+  --glass-fill: rgb(255 255 255 / 0.72);
+  --glass-edge: rgb(0 0 0 / 0.08);        /* borda escura definida do iOS 27 */
+  --glass-shine: rgb(255 255 255 / 0.9);  /* brilho no alto do vidro */
+  --glass-shadow: 0 8px 28px -10px rgb(0 0 0 / 0.18);
+  --glass-pill: rgb(0 0 0 / 0.06);        /* bolha da aba selecionada */
 }
 
 :root {
@@ -63,20 +70,20 @@
 */
 html.dark {
   color-scheme: dark;
-  --color-paper: #131416;
-  --color-surface: #1b1c1f;
-  --color-sunken: #17181b;
+  --color-paper: #000000;
+  --color-surface: #1c1c1e;
+  --color-sunken: #2c2c2e;
   --color-ink: #ffffff;
   --color-text: #e4e5e8;
-  --color-muted: #a4a7ae;
-  --color-faint: #7e818a;
-  --color-line: #2b2d32;
-  --color-line-strong: #3b3e45;
-  --color-line-hover: #555962;
-  --color-on-ink: #0b0b0c;
+  --color-muted: #a1a1a8;
+  --color-faint: #7c7c83;
+  --color-line: #2c2c2e;
+  --color-line-strong: #3a3a3c;
+  --color-line-hover: #545458;
+  --color-on-ink: #000000;
   --color-ink-hover: #e2e2e2;
   --color-chart: #f15532;
-  --color-grid: #25272b;
+  --color-grid: #2c2c2e;
   --color-ch-blog: #f15532;
   --color-ch-google: #7fb0ff;
   --color-ch-instagram: #b995ff;
@@ -96,6 +103,13 @@ html.dark {
   --color-info-soft: #152238;
 
   --shadow-pop: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 40px -12px rgb(0 0 0 / 0.7);
+
+  /* no iOS 27 o vidro escuro ficou mais claro */
+  --glass-fill: rgb(44 44 46 / 0.7);
+  --glass-edge: rgb(255 255 255 / 0.1);
+  --glass-shine: rgb(255 255 255 / 0.14);
+  --glass-shadow: 0 10px 30px -10px rgb(0 0 0 / 0.8);
+  --glass-pill: rgb(255 255 255 / 0.1);
 }
 
 html {
@@ -119,6 +133,82 @@ body {
   letter-spacing: -0.02em;
   line-height: 1.05;
   color: var(--color-ink);
+}
+
+/*
+  Interface do app no estilo iOS 27: SF Pro (fonte do sistema no iPhone e no Mac, Archivo nos demais),
+  títulos grandes em negrito e vidro só nas barras. Vale dentro do app da equipe (.app-ios);
+  telas de entrada, área do cliente e relatórios mantêm o visual próprio.
+*/
+.app-ios {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro", var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+.app-ios .display {
+  font-family: -apple-system-headline, -apple-system, BlinkMacSystemFont, "SF Pro Display", var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  font-weight: 700;
+  font-stretch: normal;
+  letter-spacing: 0.01em;
+  line-height: 1.12;
+}
+@media (max-width: 1023px) {
+  /* corpo de 17px no celular (padrão do iOS); campos com 16px+ para o Safari não dar zoom */
+  .app-ios {
+    font-size: 16px;
+  }
+  .app-ios input:not([type="checkbox"]):not([type="radio"]),
+  .app-ios select,
+  .app-ios textarea {
+    font-size: 16px;
+  }
+}
+
+.glass {
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  backdrop-filter: blur(28px) saturate(180%);
+  box-shadow:
+    inset 0 1px 0 var(--glass-shine),
+    0 0 0 1px var(--glass-edge),
+    var(--glass-shadow);
+}
+/* quem pede menos transparência (Ajustes → Acessibilidade) recebe o vidro opaco */
+@media (prefers-reduced-transparency: reduce) {
+  .glass {
+    background: var(--color-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* áreas seguras do iPhone (entalhe, Dynamic Island e barra de início) */
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+.pb-tabbar {
+  padding-bottom: calc(env(safe-area-inset-bottom) + 104px);
+}
+@media (min-width: 1024px) {
+  .pb-tabbar {
+    padding-bottom: 0;
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+.sheet-up {
+  animation: sheet-up 380ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.fade-in {
+  animation: fade-in 240ms ease-out;
 }
 
 :focus-visible {
@@ -386,8 +476,8 @@ body {
     --color-text: #1d1e22;
     --color-muted: #5c5f68;
     --color-faint: #80838c;
-    --color-line: #e3e4e8;
-    --color-line-strong: #cdd0d6;
+    --color-line: #e2e2e7;
+    --color-line-strong: #cfcfd5;
     --color-brand-ink: #b3361a;
     --color-ok: #157a45;
     --color-ok-soft: #e4f3ea;

@@ -18,7 +18,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     countSuggestedTopics(),
   ]);
   return (
-    <div className="min-h-dvh">
+    <div className="app-ios min-h-dvh">
       <AppNav
         user={{ name: user.name, email: user.email, role: user.role, avatarUrl: user.avatarUrl, jobTitle: user.jobTitle }}
         pendingCount={pendingCount}
@@ -28,8 +28,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         clients={(clientsRes.data ?? []) as { id: string; name: string; segment: string | null; city: string | null; state: string | null }[]}
       />
       <ProfileGate complete={user.profileComplete} />
-      <main className="lg:pl-[248px] print:pl-0">
-        <div className="mx-auto w-full max-w-[1240px] px-4 py-8 sm:px-6 lg:px-10 lg:py-10">{children}</div>
+      <main className="pb-tabbar lg:pl-[268px] print:pl-0">
+        <div className="mx-auto w-full max-w-[1240px] px-4 pt-5 pb-8 sm:px-6 lg:px-10 lg:py-10">{children}</div>
       </main>
     </div>
   );

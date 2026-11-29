@@ -24,8 +24,15 @@ const ACTIONS: Omit<Entry, "haystack">[] = [
 
 const MAX_CLIENTS = 8;
 
+const OPEN_EVENT = "outbox-open-search";
+/** Abre a busca de qualquer lugar (barra lateral, botão de busca da barra de abas). */
+export function openSearch() {
+  window.dispatchEvent(new Event(OPEN_EVENT));
+}
+
 /** Busca rápida: telas, clientes e ações. Abre com ⌘K (ou Ctrl+K). */
 export function CommandPalette({ clients, isAdmin, onNavigate }: { clients: PaletteClient[]; isAdmin: boolean; onNavigate?: () => void }) {
+  // a busca fica montada uma vez no shell; quem abre é o atalho ⌘K ou openSearch()
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -40,8 +47,13 @@ export function CommandPalette({ clients, isAdmin, onNavigate }: { clients: Pale
         setOpen((o) => !o);
       }
     };
+    const onOpen = () => setOpen(true);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener(OPEN_EVENT, onOpen);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener(OPEN_EVENT, onOpen);
+    };
   }, []);
 
   const entries = useMemo<Entry[]>(() => {
@@ -111,29 +123,17 @@ export function CommandPalette({ clients, isAdmin, onNavigate }: { clients: Pale
     } else if (e.key === "Escape") close();
   };
 
-  // ⌘ no Mac, Ctrl no resto; no servidor fica Ctrl até o navegador responder
-  const isMac = useSyncExternalStore(
-    () => () => {},
-    () => /mac/i.test(navigator.platform),
-    () => false,
-  );
-
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="mb-4 flex h-10 w-full items-center gap-2.5 rounded-[var(--radius-control)] border border-line bg-sunken px-3 text-left text-[13.5px] text-muted transition-colors hover:border-line-strong hover:text-ink"
-      >
-        <Search className="size-4 shrink-0" aria-hidden />
-        <span className="flex-1">Buscar ou ir para…</span>
-        <kbd className="rounded border border-line bg-surface px-1.5 py-0.5 font-sans text-[11px] text-faint">{isMac ? "⌘K" : "Ctrl K"}</kbd>
-      </button>
-
       {open ? (
-        <div className="fixed inset-0 z-[60] flex items-start justify-center p-4 pt-[12vh]" role="dialog" aria-modal="true" aria-label="Buscar no CMS">
-          <button type="button" aria-label="Fechar busca" className="absolute inset-0 bg-black/40" onClick={close} />
-          <div className="relative w-full max-w-[560px] overflow-hidden rounded-[var(--radius-panel)] border border-line bg-surface shadow-[var(--shadow-pop)]">
+        <div
+          className="fixed inset-0 z-[60] flex items-start justify-center p-3 pt-[calc(env(safe-area-inset-top)+12px)] sm:p-4 sm:pt-[12vh]"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Buscar no CMS"
+        >
+          <button type="button" aria-label="Fechar busca" className="fade-in absolute inset-0 bg-black/30" onClick={close} />
+          <div className="glass relative w-full max-w-[560px] overflow-hidden rounded-[26px]">
             <div className="flex items-center gap-2.5 border-b border-line px-4">
               <Search className="size-[18px] shrink-0 text-faint" aria-hidden />
               <input
@@ -148,11 +148,14 @@ export function CommandPalette({ clients, isAdmin, onNavigate }: { clients: Pale
                 aria-label="Buscar"
                 aria-controls="palette-results"
                 aria-activedescendant={results[active] ? `palette-${results[active].id}` : undefined}
-                className="h-12 flex-1 bg-transparent text-[15px] text-ink placeholder:text-faint focus:outline-none"
+                className="h-13 min-w-0 flex-1 bg-transparent text-[16px] text-ink placeholder:text-faint focus:outline-none"
               />
-              <kbd className="rounded border border-line px-1.5 py-0.5 text-[11px] text-faint">Esc</kbd>
+              <button type="button" onClick={close} className="cursor-pointer text-[15px] font-medium text-brand-ink lg:hidden">
+                Cancelar
+              </button>
+              <kbd className="hidden rounded border border-line px-1.5 py-0.5 text-[11px] text-faint lg:inline">Esc</kbd>
             </div>
-            <ul ref={list} id="palette-results" role="listbox" className="max-h-[56vh] overflow-y-auto p-2">
+            <ul ref={list} id="palette-results" role="listbox" className="max-h-[64vh] overflow-y-auto overscroll-contain p-2">
               {results.length === 0 ? (
                 <li className="px-3 py-6 text-center text-sm text-muted">Nada encontrado para “{query}”. Tente outra palavra, como o nome do cliente ou da tela.</li>
               ) : (
@@ -171,8 +174,8 @@ export function CommandPalette({ clients, isAdmin, onNavigate }: { clients: Pale
                         onMouseMove={() => setActive(i)}
                         onClick={() => go(e)}
                         className={cn(
-                          "flex w-full items-center gap-3 rounded-[var(--radius-control)] px-3 py-2 text-left",
-                          i === active ? "bg-sunken text-ink" : "text-text",
+                          "flex min-h-11 w-full items-center gap-3 rounded-[14px] px-3 py-2 text-left",
+                          i === active ? "bg-[var(--glass-pill)] text-ink" : "text-text",
                         )}
                       >
                         <Icon className="size-[18px] shrink-0 text-muted" aria-hidden />
@@ -191,5 +194,26 @@ export function CommandPalette({ clients, isAdmin, onNavigate }: { clients: Pale
         </div>
       ) : null}
     </>
+  );
+}
+
+/** Campo de busca da barra lateral (computador): abre a busca rápida. */
+export function SearchTrigger() {
+  // ⌘ no Mac, Ctrl no resto; no servidor fica Ctrl até o navegador responder
+  const isMac = useSyncExternalStore(
+    () => () => {},
+    () => /mac/i.test(navigator.platform),
+    () => false,
+  );
+  return (
+    <button
+      type="button"
+      onClick={openSearch}
+      className="mb-3 flex h-9 w-full cursor-pointer items-center gap-2 rounded-[12px] bg-[var(--glass-pill)] px-3 text-left text-[14px] text-muted transition-colors hover:text-ink"
+    >
+      <Search className="size-4 shrink-0" aria-hidden />
+      <span className="flex-1">Buscar</span>
+      <kbd className="font-sans text-[12px] text-faint">{isMac ? "⌘K" : "Ctrl K"}</kbd>
+    </button>
   );
 }
