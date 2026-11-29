@@ -52,17 +52,29 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<{ data: T;
 
 export type LiOrg = { urn: string; name: string; vanityName: string | null; website: string | null };
 
-/** Páginas de empresa em que a conta conectada é administradora. */
-export async function listAdminOrgs(): Promise<LiOrg[]> {
+/** Papéis que podem publicar pela página: Super admin (ADMINISTRATOR) e Content admin (CONTENT_ADMINISTRATOR). */
+const POSTING_ROLES = new Set(["ADMINISTRATOR", "CONTENT_ADMINISTRATOR"]);
+
+/** Papéis da conta conectada em páginas de empresa (aprovados), para explicar quando nenhuma serve para publicar. */
+export type LiRoles = { urn: string; role: string }[];
+
+/**
+ * Páginas de empresa em que a conta conectada pode publicar. Antes só entravam as de Super admin
+ * (role=ADMINISTRATOR); quem é Content admin ficava de fora e a busca dava 0 páginas.
+ */
+export async function listAdminOrgs(): Promise<LiOrg[] & { roles?: LiRoles }> {
   const urns = new Set<string>();
+  const roles: LiRoles = [];
   for (let start = 0; start < 1000; start += 100) {
-    const { data } = await call<{ elements?: { organization?: string; organizationTarget?: string }[] }>(
-      `/organizationAcls?q=roleAssignee&role=ADMINISTRATOR&state=APPROVED&count=100&start=${start}`,
+    const { data } = await call<{ elements?: { organization?: string; organizationTarget?: string; role?: string }[] }>(
+      `/organizationAcls?q=roleAssignee&state=APPROVED&count=100&start=${start}`,
     );
     const items = data.elements ?? [];
     for (const e of items) {
       const urn = e.organization ?? e.organizationTarget;
-      if (urn?.startsWith("urn:li:organization:")) urns.add(urn);
+      if (!urn?.startsWith("urn:li:organization:")) continue;
+      roles.push({ urn, role: e.role ?? "?" });
+      if (POSTING_ROLES.has(e.role ?? "")) urns.add(urn);
     }
     if (items.length < 100) break;
   }
@@ -77,7 +89,7 @@ export async function listAdminOrgs(): Promise<LiOrg[]> {
       out.push({ urn, name: `Página ${id}`, vanityName: null, website: null });
     }
   }
-  return out;
+  return Object.assign(out, { roles });
 }
 
 /** Envia uma imagem (a LinkedIn aceita JPG, PNG e GIF; as capas do CMS são WebP, então vira JPEG). */

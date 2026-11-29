@@ -19,6 +19,15 @@ export async function syncLiPages(): Promise<ActionResult<{ total: number; linke
   await requireAdmin();
   try {
     const orgs = await listAdminOrgs();
+    if (!orgs.length) {
+      const others = orgs.roles?.length ?? 0;
+      return {
+        ok: false,
+        error: others
+          ? `A conta conectada tem acesso a ${others} página(s), mas sem permissão de publicar (papel: ${[...new Set(orgs.roles!.map((r) => r.role))].join(", ")}). Em cada página, vá em Ferramentas de admin → Gerenciar admins e dê ao perfil o papel Superadmin ou Admin de conteúdo.`
+          : "A LinkedIn não mostrou nenhuma página de empresa para a conta conectada. Confira se conectou com o perfil que é admin das páginas (Superadmin ou Admin de conteúdo) e, se for outro, desconecte e conecte com ele.",
+      };
+    }
     const { data: sites } = await db().from("sites").select("url, client_id");
     const byHost = new Map(((sites ?? []) as { url: string; client_id: string }[]).map((s) => [asciiDomain(s.url), s.client_id]));
     const { data: existing } = await db().from("li_pages").select("org_urn, client_id");
