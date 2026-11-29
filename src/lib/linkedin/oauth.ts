@@ -9,7 +9,13 @@ import { loadSettings, writeInternal } from "@/lib/settings";
  * acesso aprovado, a LinkedIn também devolve um refresh token de 1 ano, e o CMS renova sozinho.
  */
 
-export const LI_SCOPES = ["r_basicprofile", "w_organization_social", "r_organization_social", "rw_organization_admin"];
+// w_member_social: posts no perfil pessoal de quem conectou (produto "Share on LinkedIn" no app)
+export const LI_SCOPES = ["r_basicprofile", "w_member_social", "w_organization_social", "r_organization_social", "rw_organization_admin"];
+
+/** Perfil pessoal de quem conectou (urn:li:person:…), para postar como pessoa. */
+export function liMemberUrn(): string | null {
+  return pick("li_member_urn");
+}
 
 export function liRedirectUri(): string {
   return `${env.appUrl}/api/linkedin/callback`;
@@ -84,15 +90,18 @@ export async function finishLiLogin(code: string): Promise<{ name: string | null
   await saveTokens(t);
 
   let name: string | null = null;
+  let urn: string | null = null;
   try {
     const me = (await (
       await fetch("https://api.linkedin.com/v2/me", { headers: { authorization: `Bearer ${t.access_token}` }, signal: AbortSignal.timeout(15_000) })
-    ).json()) as { localizedFirstName?: string; localizedLastName?: string };
+    ).json()) as { id?: string; localizedFirstName?: string; localizedLastName?: string };
     name = [me.localizedFirstName, me.localizedLastName].filter(Boolean).join(" ") || null;
+    urn = me.id ? `urn:li:person:${me.id}` : null;
   } catch {
     name = null;
   }
   await writeInternal("li_member_name", name, false);
+  await writeInternal("li_member_urn", urn, false);
   return { name };
 }
 
@@ -106,7 +115,7 @@ export async function liDisconnect(): Promise<void> {
     }).catch(() => null);
   }
   for (const key of ["li_access_token", "li_refresh_token"]) await writeInternal(key, null);
-  for (const key of ["li_access_expires_at", "li_refresh_expires_at", "li_member_name"]) await writeInternal(key, null, false);
+  for (const key of ["li_access_expires_at", "li_refresh_expires_at", "li_member_name", "li_member_urn"]) await writeInternal(key, null, false);
 }
 
 const daysLeft = (iso: string | null) => (iso ? (new Date(iso).getTime() - Date.now()) / 86_400_000 : -1);

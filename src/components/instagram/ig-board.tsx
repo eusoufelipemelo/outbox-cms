@@ -298,7 +298,7 @@ export function IgBoard({ clients, articles, items }: { clients: IgClient[]; art
                     size="sm"
                     disabled={pending}
                     onClick={() => {
-                      if (confirm("Publicar este carrossel na página da LinkedIn ligada a este cliente?")) act(() => publishIgToLinkedIn(it.id));
+                      if (confirm("Publicar este carrossel na LinkedIn? Vai para o destino escolhido em Painel admin → Programa diário (padrão: o seu perfil).")) act(() => publishIgToLinkedIn(it.id));
                     }}
                   >
                     Publicar na LinkedIn

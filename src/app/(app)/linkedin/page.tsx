@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: "LinkedIn" };
 const ERRORS: Record<string, string> = {
   configuracao: "Falta o Client ID e o Client Secret da LinkedIn no Painel admin.",
   negado: "A conexão foi cancelada na tela da LinkedIn.",
-  escopo: "A LinkedIn ainda não liberou a permissão de publicar. Confira se o Community Management API já foi aprovado no app.",
+  escopo: "A LinkedIn ainda não liberou uma das permissões. No app do CMS em LinkedIn Developers → Products, confira se \"Share on LinkedIn\" e \"Community Management API\" estão ativos.",
   estado: "A conexão expirou ou veio de outra aba. Clique em Conectar LinkedIn de novo.",
   token: "A LinkedIn não devolveu a autorização. Confira o Client ID, o Client Secret e o endereço de retorno no app.",
 };

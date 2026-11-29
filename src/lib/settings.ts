@@ -153,9 +153,11 @@ export const GROUPS: Group[] = [
       {
         key: "show_linkedin",
         label: "Publicar também na LinkedIn",
-        hint: "O mesmo carrossel vai para a página da OutBox na LinkedIn logo depois do Instagram.",
+        hint: "O mesmo carrossel vai para a LinkedIn logo depois do Instagram, como documento de várias páginas.",
         options: [
-          { value: "", label: "Ligado" },
+          { value: "", label: "No meu perfil" },
+          { value: "pagina", label: "Na página da OutBox" },
+          { value: "ambos", label: "No perfil e na página" },
           { value: "off", label: "Desligado" },
         ],
       },
