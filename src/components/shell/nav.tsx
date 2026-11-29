@@ -255,7 +255,7 @@ function SheetRow({ item, counts, onNavigate }: { item: Pick<NavItem, "href" | "
         <span aria-hidden className="flex size-[30px] shrink-0 items-center justify-center rounded-[8px] text-white" style={{ background: TILE[item.href] ?? "#8e8e93" }}>
           <Icon className="size-[17px]" strokeWidth={2.2} />
         </span>
-        <span className="flex min-w-0 flex-1 items-center gap-2 self-stretch border-b border-line py-3 pr-4 group-last/row:border-b-0">
+        <span className="flex min-w-0 flex-1 items-center gap-2 self-stretch border-b border-line py-3 dark:border-line-strong pr-4 group-last/row:border-b-0">
           <span className="min-w-0 flex-1 truncate text-[16px] text-ink">{item.label}</span>
           <Count n={badgeFor(item.href, counts)} href={item.href} />
           <ChevronRight className="size-4 shrink-0 text-faint" aria-hidden />
@@ -286,7 +286,7 @@ function MoreSheet({ user, counts, signOut, onClose }: { user: NavUser; counts: 
   return (
     <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Mais">
       <button type="button" aria-label="Fechar" className="fade-in absolute inset-0 bg-black/30" onClick={onClose} />
-      <div className="sheet-up absolute inset-x-0 bottom-0 flex max-h-[92dvh] flex-col rounded-t-[30px] bg-paper shadow-[var(--glass-shadow)]">
+      <div className="sheet-up absolute inset-x-0 bottom-0 flex max-h-[92dvh] flex-col rounded-t-[30px] bg-paper dark:bg-surface shadow-[var(--glass-shadow)]">
         <div className="flex shrink-0 justify-center pt-2">
           <span aria-hidden className="h-[5px] w-9 rounded-full bg-line-strong" />
         </div>
@@ -297,7 +297,7 @@ function MoreSheet({ user, counts, signOut, onClose }: { user: NavUser; counts: 
           </button>
         </div>
         <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-4 pb-[calc(env(safe-area-inset-bottom)+24px)]">
-          <Link href="/perfil" onClick={onClose} className="flex items-center gap-3 rounded-[var(--radius-panel)] bg-surface p-3 active:bg-sunken">
+          <Link href="/perfil" onClick={onClose} className="flex items-center gap-3 rounded-[var(--radius-panel)] bg-surface p-3 active:bg-sunken dark:bg-sunken">
             <Avatar user={user} size={52} />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[18px] font-semibold text-ink">{user.name}</span>
@@ -309,7 +309,7 @@ function MoreSheet({ user, counts, signOut, onClose }: { user: NavUser; counts: 
           {groups.map((g) => (
             <section key={g.label ?? "inicio"}>
               {g.label ? <h3 className="px-4 pb-1.5 text-[13px] text-muted">{g.label}</h3> : null}
-              <ul className="overflow-hidden rounded-[var(--radius-panel)] bg-surface">
+              <ul className="overflow-hidden rounded-[var(--radius-panel)] bg-surface dark:bg-sunken">
                 {g.items.map((item) => (
                   <SheetRow key={item.href} item={item} counts={counts} onNavigate={onClose} />
                 ))}
@@ -319,7 +319,7 @@ function MoreSheet({ user, counts, signOut, onClose }: { user: NavUser; counts: 
 
           <section>
             <h3 className="px-4 pb-1.5 text-[13px] text-muted">Aparência</h3>
-            <div className="rounded-[var(--radius-panel)] bg-surface p-2">
+            <div className="rounded-[var(--radius-panel)] bg-surface p-2 dark:bg-sunken">
               <ThemeToggle />
             </div>
           </section>
@@ -327,7 +327,7 @@ function MoreSheet({ user, counts, signOut, onClose }: { user: NavUser; counts: 
           <form action={signOut}>
             <button
               type="submit"
-              className="flex h-12 w-full cursor-pointer items-center justify-center rounded-[var(--radius-panel)] bg-surface text-[16px] font-medium text-danger active:bg-sunken"
+              className="flex h-12 w-full cursor-pointer items-center justify-center rounded-[var(--radius-panel)] bg-surface text-[16px] font-medium text-danger active:bg-sunken dark:bg-sunken"
             >
               Sair da conta
             </button>

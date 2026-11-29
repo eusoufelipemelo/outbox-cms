@@ -137,7 +137,7 @@ export function IgBoard({ clients, articles, items }: { clients: IgClient[]; art
           <p className="mt-0.5 text-[13.5px] text-muted">Carrossel com foto em cada lâmina, legenda com hashtags e um story chamando para o post.</p>
           {usable.length ? (
             <div className="mt-4 flex flex-wrap items-end gap-2">
-              <Select value={articleId} onChange={(e) => setArticleId(e.target.value)} aria-label="Artigo" className="min-w-0 flex-1">
+              <Select value={articleId} onChange={(e) => setArticleId(e.target.value)} aria-label="Artigo" className="min-w-0 flex-1 basis-full sm:basis-0">
                 <option value="">Escolha um artigo no ar</option>
                 {usable.map((a) => (
                   <option key={a.id} value={a.id}>

@@ -70,7 +70,7 @@ export function LiPageCard({ page, clients, posts }: { page: LiPageRow; clients:
           <label className="sr-only" htmlFor={`li-post-${page.id}`}>
             Artigo para publicar
           </label>
-          <Select id={`li-post-${page.id}`} value={postId} onChange={(e) => setPostId(e.target.value)} className="min-w-0 flex-1 sm:max-w-md">
+          <Select id={`li-post-${page.id}`} value={postId} onChange={(e) => setPostId(e.target.value)} className="min-w-0 flex-1 basis-full sm:max-w-md sm:basis-0">
             <option value="">{clientPosts.length ? "Escolha um artigo no ar" : "Este cliente ainda não tem artigo no ar"}</option>
             {clientPosts.map((p) => (
               <option key={p.id} value={p.id}>

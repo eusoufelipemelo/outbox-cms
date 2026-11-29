@@ -316,18 +316,18 @@ function ClientRow({ client }: { client: Row }) {
 
   return (
     <li
-      className={`relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-1 rounded-[var(--radius-control)] border border-line bg-surface px-4 py-2.5 transition-colors duration-150 hover:bg-sunken md:rounded-none md:border-0 md:py-2 ${COLS}`}
+      className={`relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-1 rounded-[var(--radius-control)] border border-line bg-surface px-4 py-3 transition-colors duration-150 hover:bg-sunken md:rounded-none md:border-0 md:py-2 ${COLS}`}
     >
       <div className="flex min-w-0 items-center gap-2.5">
         <BrandDot color={client.brand_color} />
-        <p className="flex min-w-0 items-baseline gap-2">
+        <p className="flex min-w-0 flex-col md:flex-row md:items-baseline md:gap-2">
           <Link
             href={`/clientes/${client.id}`}
-            className="min-w-0 truncate text-[14px] font-semibold text-ink after:absolute after:inset-0 after:content-['']"
+            className="min-w-0 truncate text-[16px] font-semibold text-ink after:absolute after:inset-0 after:content-[''] md:text-[14px]"
           >
             {client.name}
           </Link>
-          <span className="min-w-0 shrink-[3] truncate text-[12.5px] text-muted">{client.segment || "Segmento não informado"}</span>
+          <span className="min-w-0 truncate text-[13.5px] text-muted md:shrink-[3] md:text-[12.5px]">{client.segment || "Segmento não informado"}</span>
         </p>
       </div>
       <p className="truncate text-[13px] text-text max-md:hidden">{location ?? <span className="text-muted">Não informada</span>}</p>

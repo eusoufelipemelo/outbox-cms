@@ -224,7 +224,7 @@ export default async function ArticlesPage({ searchParams }: PageProps<"/artigos
                 Lista
               </Link>
             </div>
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 basis-full sm:basis-0">
               <ArticleFilters status={tab.key} q={q} clientId={cliente} clients={clients} />
             </div>
           </div>

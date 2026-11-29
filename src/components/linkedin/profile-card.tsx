@@ -35,7 +35,7 @@ export function LiProfileCard({ name, posts, target }: { name: string; posts: Po
         <label className="sr-only" htmlFor="li-profile-post">
           Artigo da OutBox para publicar no perfil
         </label>
-        <Select id="li-profile-post" value={postId} onChange={(e) => setPostId(e.target.value)} className="min-w-0 flex-1 sm:max-w-md">
+        <Select id="li-profile-post" value={postId} onChange={(e) => setPostId(e.target.value)} className="min-w-0 flex-1 basis-full sm:max-w-md sm:basis-0">
           <option value="">{posts.length ? "Escolha um artigo da OutBox" : "A OutBox ainda não tem artigo no ar"}</option>
           {posts.map((p) => (
             <option key={p.id} value={p.id}>
