@@ -261,7 +261,9 @@ const fold = (v: string) =>
 /** Busca do Search Console que sustenta a palavra-chave de uma pauta. */
 export function matchGsc(d: SearchData | null, keyword: string): (GscQuery & { kind: "nearTop" | "rising" | "top" }) | null {
   if (!d) return null;
-  const words = fold(keyword).split(/\s+/).filter((w) => w.length > 2);
+  const STOP = new Set(["como", "para", "com", "que", "qual", "quais", "quanto", "custa", "uma", "por", "vale", "pena", "entre", "sobre", "seu", "sua", "mais", "melhor", "fazer"]);
+  const sig = (s: string) => fold(s).split(/\s+/).filter((w) => w.length > 2 && !STOP.has(w));
+  const words = sig(keyword);
   if (!words.length) return null;
   const pools: ["nearTop" | "rising" | "top", GscQuery[]][] = [
     ["nearTop", d.nearTop],
@@ -270,9 +272,14 @@ export function matchGsc(d: SearchData | null, keyword: string): (GscQuery & { k
   ];
   for (const [kind, list] of pools) {
     for (const q of list) {
+      // as duas direções: a busca cobre a palavra-chave e a palavra-chave cobre a busca
+      const qWords = sig(q.query);
+      if (!qWords.length) continue;
       const f = fold(q.query);
-      const overlap = words.filter((w) => f.includes(w)).length / words.length;
-      if (overlap >= 0.75) return { ...q, kind };
+      const k = fold(keyword);
+      const kwInQuery = words.filter((w) => f.includes(w)).length / words.length;
+      const queryInKw = qWords.filter((w) => k.includes(w)).length / qWords.length;
+      if (kwInQuery >= 0.75 && queryInKw >= 0.75) return { ...q, kind };
     }
   }
   return null;
