@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
-import { Lightbulb, PenLine, Sparkles } from "lucide-react";
+import { ExternalLink, Lightbulb, PenLine, Search, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { callAi } from "@/lib/ai/client";
 import { CONTENT_TYPE_LABEL, IDEA_INTENT } from "@/lib/ai/labels";
@@ -290,6 +290,23 @@ function IdeaCard({ idea, clientId }: { idea: Idea; clientId: string }) {
       <p className="text-[13px] text-muted">
         Palavra-chave: <span className="text-text">{idea.keyword}</span>
       </p>
+      {idea.demand ? (
+        <p className="flex items-start gap-2 rounded-[var(--radius-control)] bg-ok-soft px-3 py-2 text-[13px] text-ok">
+          <Search className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          <span>
+            O Google sugere “{idea.demand.phrase}”
+            {idea.demand.local ? ", busca local" : idea.demand.question ? ", pergunta frequente" : ""} (procura {idea.demand.score >= 70 ? "alta" : idea.demand.score >= 40 ? "média" : "baixa"} entre as sugestões).
+          </span>
+        </p>
+      ) : (
+        <p className="text-[13px] text-faint">Pauta do conhecimento do segmento: não apareceu nas sugestões do Google.</p>
+      )}
+      {idea.trends_url ? (
+        <a href={idea.trends_url} target="_blank" rel="noreferrer" className="inline-flex w-fit items-center gap-1 text-[13px] text-muted underline-offset-2 hover:text-ink hover:underline">
+          Ver a curva de 12 meses no Google Trends
+          <ExternalLink className="size-3" aria-hidden />
+        </a>
+      ) : null}
       <div className="mt-auto pt-1">
         <Link href={`/artigos/novo?${params.toString()}`} className={buttonClass("secondary", "md")}>
           <PenLine className="size-4" aria-hidden />

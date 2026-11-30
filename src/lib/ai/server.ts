@@ -1,4 +1,5 @@
 import "server-only";
+import { cityList, coreOf, demandBlock, matchDemand, scanDemand, trendingBrazil, trendsUrl } from "@/lib/research/demand";
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
@@ -768,6 +769,9 @@ const handlers: Handlers = {
     const startedAt = Date.now();
     const client = await loadClient(input.clientId);
     const words = input.words ?? DEFAULT_FULL_ARTICLE_WORDS;
+    // 0) procura real em torno da palavra-chave (sugestões do Google): perguntas para o FAQ e variações
+    const demandScan = await scanDemand([coreOf(input.keyword || input.topic)], { cities: cityList(client) }).catch(() => null);
+    const demand = demandBlock(demandScan);
     // 1) pesquisa fontes reais na web (fatos concretos + links conferidos)
     let research = await researchSources({ topic: input.topic, keyword: input.keyword }, client, signal);
     // sem fonte na primeira busca: tenta de novo, mais ampla (fontes oficiais de qualquer país)
@@ -816,7 +820,7 @@ const handlers: Handlers = {
     // 2) escreve o artigo com a pesquisa
     const raw = await generate(
       schema,
-      fullArticlePrompt({ topic: input.topic, keyword: input.keyword, contentType: input.contentType, words, research }, client),
+      fullArticlePrompt({ topic: input.topic, keyword: input.keyword, contentType: input.contentType, words, research, demand }, client),
       callCfg,
       signal,
     );
@@ -851,6 +855,14 @@ const handlers: Handlers = {
     const count = input.count ?? DEFAULT_IDEAS;
     const [client, publishedTitles] = await Promise.all([loadClient(input.clientId), loadPublishedTitles(input.clientId)]);
     if (!client) throw new AiError("Escolha um cliente para gerar pautas.", 400);
+    // procura real antes da IA: sugestões do Google em torno do foco, das palavras-chave e dos serviços do cliente
+    const seeds = [input.focus, ...client.keywords.slice(0, 2), ...client.services.slice(0, 2), client.segment]
+      .filter((s): s is string => Boolean(s && s.trim()))
+      .map(coreOf);
+    const [demandScan, trending] = await Promise.all([
+      scanDemand(seeds, { cities: cityList(client) }).catch(() => null),
+      trendingBrazil().catch(() => []),
+    ]);
     const out = await generate(
       z.object({
         ideas: z.array(
@@ -863,7 +875,7 @@ const handlers: Handlers = {
           }),
         ),
       }),
-      ideasPrompt({ count, focus: input.focus, monthLabel: currentMonthBr(), publishedTitles }, client),
+      ideasPrompt({ count, focus: input.focus, monthLabel: currentMonthBr(), publishedTitles, demand: demandBlock(demandScan), trending }, client),
       { maxTokens: clampInt(6_000 + count * 400, 8_000, 16_000), timeoutMs: 120_000, effort: "medium", task: "pautas" },
       signal,
     );
@@ -877,12 +889,16 @@ const handlers: Handlers = {
       const tokens = titleTokens(title);
       if (taken.some((t) => similarTitles(t, tokens))) continue;
       taken.push(tokens);
+      const keyword = clampText(idea.keyword, 80).toLowerCase() || title.toLowerCase();
+      const hit = matchDemand(demandScan, keyword);
       ideas.push({
         title,
-        keyword: clampText(idea.keyword, 80).toLowerCase() || title.toLowerCase(),
+        keyword,
         intent: toIntent(idea.intent),
         content_type: toContentType(idea.content_type),
         angle: cleanPlain(idea.angle, 200),
+        demand: hit ? { phrase: hit.phrase, score: hit.score, local: hit.local, question: hit.question } : null,
+        trends_url: trendsUrl(keyword, client.state),
       });
       if (ideas.length >= count) break;
     }

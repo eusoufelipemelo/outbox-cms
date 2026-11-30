@@ -300,7 +300,7 @@ Use estes dados para dar fatos concretos ao texto (ao menos 2, com os números e
 }
 
 export function fullArticlePrompt(
-  input: { topic: string; keyword?: string; contentType?: ContentType; words: number; research?: ResearchNote[] },
+  input: { topic: string; keyword?: string; contentType?: ContentType; words: number; research?: ResearchNote[]; demand?: string },
   client: ClientContext | null,
 ): Prompt {
   const typeLine = input.contentType
@@ -319,6 +319,9 @@ export function fullArticlePrompt(
       clientRules(client),
       geoRules(client, { faqInHtml: false }),
       researchBlock(input.research ?? []),
+      input.demand
+        ? `${input.demand}\nUse <procura_real> assim: as perguntas de lá que combinam com o tema viram perguntas do FAQ (escritas como as pessoas digitam, corrigindo acento) ou subtítulos <h2>; variações da palavra-chave de lá entram no texto de forma natural. Ignore as que fogem do tema. Não cite marcas de concorrentes que aparecerem.`
+        : "",
       `Escreva o artigo completo, pronto para revisão e publicação, com todos os blocos abaixo.
 
 Devolva:
@@ -472,7 +475,7 @@ Devolva:
 // ---------------------------------------------------------------- ideas
 
 export function ideasPrompt(
-  input: { count: number; focus?: string; monthLabel: string; publishedTitles: string[] },
+  input: { count: number; focus?: string; monthLabel: string; publishedTitles: string[]; demand?: string; trending?: string[] },
   client: ClientContext,
 ): Prompt {
   const place = placeOf(client);
@@ -482,6 +485,8 @@ export function ideasPrompt(
       clientBlock(client),
       sectorBlock(client),
       input.focus ? `<foco>${input.focus}</foco>` : "",
+      input.demand ?? "",
+      input.trending?.length ? `<em_alta_brasil>\n${input.trending.map((t) => `- ${t}`).join("\n")}\n</em_alta_brasil>` : "",
       input.publishedTitles.length
         ? `<publicados>\n${input.publishedTitles.map((t) => `- ${t}`).join("\n")}\n</publicados>`
         : "",
@@ -491,6 +496,16 @@ Sugira exatamente ${input.count} pautas (ideias de artigo) que tragam visitas qu
 - Cada pauta responde a uma dúvida real do público do cliente, ligada aos serviços e ao segmento dele${input.focus ? ", priorizando o que está em <foco>" : ""}.
 - Misture as intenções de busca: informacional (tirar uma dúvida), comercial (escolher, contratar, quanto investir), comparativa (X ou Y, prós e contras)${place ? `, e local (com ${client.city}${client.units?.length ? `, ${client.units.map((u) => u.city).join(", ")}` : ""} ou a área de atendimento, só quando a busca local for natural${client.units?.length ? "; reparta as pautas locais entre as cidades da matriz e das unidades, uma cidade por pauta" : ""})` : ""}. Nenhuma intenção deve passar de metade da lista${place ? "" : "; sem cidade cadastrada, não use a intenção local"}.
 - Sazonalidade: se houver datas, estações ou períodos do Brasil nos próximos 1 a 3 meses que mudam a procura por esses serviços (ex.: volta às aulas, Dia das Mães, férias, Black Friday, fim de ano, verão, inverno, declaração do imposto de renda), inclua de 1 a 3 pautas aproveitando isso. Se nada for relevante para o segmento, não force.
+${
+  input.demand
+    ? `- Procura real: <procura_real> traz as sugestões de busca do Google agora, como as pessoas digitam. Baseie a maioria das pautas (pelo menos ${Math.max(1, Math.ceil(input.count * 0.6))} de ${input.count}) nessas frases: a keyword deve ser uma frase de lá, escrita do mesmo jeito (pode corrigir acento), de preferência as de nota maior, as perguntas e as locais. As outras podem sair do conhecimento do segmento.`
+    : ""
+}
+${
+  input.trending?.length
+    ? "- <em_alta_brasil> é o que mais se busca hoje no Brasil (Google Trends). Use só se um item tiver ligação real e direta com o segmento do cliente; quase sempre não terá, e aí ignore. Nada político."
+    : ""
+}
 - Não repita nem parafraseie os títulos já publicados em <publicados>; traga ângulos novos ou aprofundamentos.
 - Títulos diferentes entre si, sem duas pautas para a mesma busca.
 

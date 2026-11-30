@@ -69,6 +69,10 @@ export interface AiOutput {
       intent: "informacional" | "comercial" | "local" | "comparativa";
       content_type: ContentType;
       angle: string;
+      /** Frase das sugestões do Google que sustenta a pauta (null = pauta do conhecimento do segmento). */
+      demand?: { phrase: string; score: number; local: boolean; question: boolean } | null;
+      /** Google Trends já com a palavra-chave e o estado do cliente. */
+      trends_url?: string;
     }[];
   };
 }
