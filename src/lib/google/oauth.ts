@@ -36,9 +36,9 @@ export function authUrl(state: string): string {
   return `https://accounts.google.com/o/oauth2/v2/auth?${q}`;
 }
 
-type TokenResponse = { access_token?: string; refresh_token?: string; expires_in?: number; id_token?: string; error?: string; error_description?: string };
+export type TokenResponse = { access_token?: string; refresh_token?: string; expires_in?: number; id_token?: string; error?: string; error_description?: string };
 
-async function tokenRequest(body: Record<string, string>): Promise<TokenResponse> {
+export async function tokenRequest(body: Record<string, string>): Promise<TokenResponse> {
   const res = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },

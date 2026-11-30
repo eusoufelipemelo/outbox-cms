@@ -1,5 +1,6 @@
 import "server-only";
 import { cityList, coreOf, demandBlock, matchDemand, scanDemand, trendingBrazil, trendsUrl } from "@/lib/research/demand";
+import { clientSearchData, gscBlock, matchGsc } from "@/lib/google/search-console";
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
@@ -861,9 +862,16 @@ const handlers: Handlers = {
     const seeds = [input.focus, ...client.keywords.slice(0, 2), ...client.services.slice(0, 2), client.segment, segmentCore]
       .filter((s): s is string => Boolean(s && s.trim()))
       .map(coreOf);
-    const [demandScan, trending] = await Promise.all([
+    const [demandScan, trending, search] = await Promise.all([
       scanDemand(seeds, { cities: cityList(client) }).catch(() => null),
       trendingBrazil().catch(() => []),
+      // dados reais do site do cliente (Search Console), quando conectado e o site estiver lá
+      input.clientId
+        ? clientSearchData(input.clientId).catch((err) => {
+            console.warn("[pautas] search console:", err instanceof Error ? err.message : err);
+            return null;
+          })
+        : Promise.resolve(null),
     ]);
     const out = await generate(
       z.object({
@@ -877,7 +885,7 @@ const handlers: Handlers = {
           }),
         ),
       }),
-      ideasPrompt({ count, focus: input.focus, monthLabel: currentMonthBr(), publishedTitles, demand: demandBlock(demandScan), trending }, client),
+      ideasPrompt({ count, focus: input.focus, monthLabel: currentMonthBr(), publishedTitles, demand: demandBlock(demandScan), trending, search: gscBlock(search) }, client),
       { maxTokens: clampInt(6_000 + count * 400, 8_000, 16_000), timeoutMs: 120_000, effort: "medium", task: "pautas" },
       signal,
     );
@@ -893,6 +901,7 @@ const handlers: Handlers = {
       taken.push(tokens);
       const keyword = clampText(idea.keyword, 80).toLowerCase() || title.toLowerCase();
       const hit = matchDemand(demandScan, keyword);
+      const gsc = matchGsc(search, keyword);
       ideas.push({
         title,
         keyword,
@@ -901,6 +910,9 @@ const handlers: Handlers = {
         angle: cleanPlain(idea.angle, 200),
         demand: hit ? { phrase: hit.phrase, score: hit.score, local: hit.local, question: hit.question } : null,
         trends_url: trendsUrl(keyword, client.state),
+        search: gsc
+          ? { query: gsc.query, impressions: gsc.impressions, prev: gsc.prevImpressions, position: gsc.position, clicks: gsc.clicks, kind: gsc.kind }
+          : null,
       });
       if (ideas.length >= count) break;
     }

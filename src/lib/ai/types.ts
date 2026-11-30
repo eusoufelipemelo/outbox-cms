@@ -73,6 +73,8 @@ export interface AiOutput {
       demand?: { phrase: string; score: number; local: boolean; question: boolean } | null;
       /** Google Trends já com a palavra-chave e o estado do cliente. */
       trends_url?: string;
+      /** Busca do Search Console do site do cliente que sustenta a pauta. */
+      search?: { query: string; impressions: number; prev: number; position: number; clicks: number; kind: "nearTop" | "rising" | "top" } | null;
     }[];
   };
 }

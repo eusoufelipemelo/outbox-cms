@@ -475,7 +475,7 @@ Devolva:
 // ---------------------------------------------------------------- ideas
 
 export function ideasPrompt(
-  input: { count: number; focus?: string; monthLabel: string; publishedTitles: string[]; demand?: string; trending?: string[] },
+  input: { count: number; focus?: string; monthLabel: string; publishedTitles: string[]; demand?: string; trending?: string[]; search?: string },
   client: ClientContext,
 ): Prompt {
   const place = placeOf(client);
@@ -485,6 +485,7 @@ export function ideasPrompt(
       clientBlock(client),
       sectorBlock(client),
       input.focus ? `<foco>${input.focus}</foco>` : "",
+      input.search ?? "",
       input.demand ?? "",
       input.trending?.length ? `<em_alta_brasil>\n${input.trending.map((t) => `- ${t}`).join("\n")}\n</em_alta_brasil>` : "",
       input.publishedTitles.length
@@ -499,6 +500,11 @@ Sugira exatamente ${input.count} pautas (ideias de artigo) que tragam visitas qu
 ${
   input.demand
     ? `- Procura real: <procura_real> traz as sugestões de busca do Google agora, como as pessoas digitam. Baseie a maioria das pautas (pelo menos ${Math.max(1, Math.ceil(input.count * 0.6))} de ${input.count}) nessas frases: a keyword deve ser uma frase de lá, escrita do mesmo jeito (pode corrigir acento), de preferência as de nota maior, as perguntas e as locais. As outras podem sair do conhecimento do segmento. As sugestões não medem volume: no angle, não diga "mais buscado" nem "em alta"; diga, quando for o caso, que a busca aparece nas sugestões do Google.`
+    : ""
+}
+${
+  input.search
+    ? `- Search Console: <search_console> traz o que já faz o site do cliente aparecer no Google. É o dado mais valioso: inclua de 2 a ${Math.max(2, Math.ceil(input.count / 3))} pautas para buscas "quase na primeira página" ou "subindo", com a keyword igual à busca de lá. Se a página que já aparece para essa busca for um artigo sobre o mesmo assunto, proponha um ângulo complementar (dúvida vizinha, comparação, caso local), nunca o mesmo artigo de novo, para não competir com a página que já existe. As buscas de "o que mais traz impressões" mostram assuntos já cobertos: não repita.`
     : ""
 }
 ${
