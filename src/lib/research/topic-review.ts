@@ -3,7 +3,16 @@ import { z } from "zod";
 import { db } from "@/lib/supabase/admin";
 import { aiEnabled, generate } from "@/lib/ai/server";
 import { clientSearchData, gscBlock, matchGsc, withoutBrand } from "@/lib/google/search-console";
-import { cityList, coreOf, demandBlock, matchDemand, scanDemand } from "./demand";
+import { cityList, coreOf, demandBlock, matchDemand, scanDemand, topicWords, type DemandScan } from "./demand";
+import type { SearchData } from "@/lib/google/search-console";
+
+/** Fica só com as buscas que falam do mesmo assunto do tema (pelo menos uma palavra de assunto em comum). */
+function onTopic<T extends { phrase?: string; query?: string }>(items: T[], words: string[]): T[] {
+  return items.filter((i) => {
+    const w = topicWords(i.phrase ?? i.query ?? "");
+    return w.some((x) => words.includes(x));
+  });
+}
 
 /**
  * Análise do tema que o cliente manda na área do cliente: cruza com a procura real
@@ -56,6 +65,13 @@ export async function analyzeTheme(clientId: string, title: string, notes: strin
       .catch(() => null),
   ]);
 
+  // a análise só enxerga buscas do mesmo assunto: nada de "instagram vs peacock" num tema sobre site
+  const words = topicWords(`${title} ${notes ?? ""}`);
+  const scanOn: DemandScan | null = scan ? { ...scan, terms: onTopic(scan.terms, words), questions: [] } : null;
+  const searchOn: SearchData | null = search
+    ? { ...search, nearTop: onTopic(search.nearTop, words), rising: onTopic(search.rising, words), top: onTopic(search.top, words) }
+    : null;
+
   const out = await generate(
     schema,
     {
@@ -64,8 +80,8 @@ export async function analyzeTheme(clientId: string, title: string, notes: strin
         `<tema_do_cliente>${title}</tema_do_cliente>`,
         notes ? `<orientacao_do_cliente>${notes}</orientacao_do_cliente>` : "",
         client.audience ? `<publico>${client.audience}</publico>` : "",
-        gscBlock(search),
-        demandBlock(scan),
+        gscBlock(searchOn),
+        demandBlock(scanOn),
         `Proponha até 3 versões do tema do cliente com mais chance de serem encontradas no Google.
 Regras:
 - Mantenha o assunto e a intenção do cliente. Não troque o tema por outro, só ajuste o foco e as palavras.
@@ -73,7 +89,7 @@ Regras:
 - Ignore buscas de concorrentes, de outras empresas, de vagas ou de quem quer abrir o mesmo negócio.
 - Títulos em português correto e natural, até 80 caracteres, sem clickbait. Pergunta é bem-vinda quando é assim que as pessoas buscam.
 - Versões diferentes entre si (ex.: uma de dúvida, uma de preço/escolha, uma local quando houver cidade).
-- reason: uma frase para o cliente, como "Mais gente busca 'quanto custa armário de MDF' do que 'durabilidade do MDF'". Não use números que não estejam nos dados.
+- reason: uma frase curta (até 140 caracteres) em linguagem de dono de negócio, como "É assim que as pessoas perguntam no Google quando estão decidindo". Não cite ferramentas (Search Console, ranquear, palavra-chave, volume), não cite buscas que não sejam deste tema e não use números.
 - Se o tema do cliente já estiver ótimo, a primeira versão pode ser ele mesmo com ajuste mínimo.`,
       ]
         .filter(Boolean)
@@ -84,8 +100,8 @@ Regras:
 
   return out.suggestions.slice(0, 3).map((s) => {
     const keyword = s.keyword.trim().toLowerCase().slice(0, 80);
-    const gsc = matchGsc(search, keyword);
-    const hit = matchDemand(scan, keyword);
+    const gsc = matchGsc(searchOn, keyword);
+    const hit = matchDemand(scanOn, keyword);
     const evidence = gsc
       ? gsc.kind === "nearTop"
         ? `Seu site já aparece no Google para “${gsc.query}” (posição ${gsc.position.toLocaleString("pt-BR")}, ${gsc.impressions} vezes no último mês)`

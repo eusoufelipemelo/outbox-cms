@@ -142,17 +142,35 @@ ${lines.join("\n")}
 </${tag}>`;
 }
 
-/** Acha a frase de procura que mais combina com uma palavra-chave (para mostrar o motivo da pauta). */
+const STOP = new Set(["como", "para", "com", "que", "qual", "quais", "quanto", "custa", "uma", "por", "vale", "pena", "entre", "sobre", "seu", "sua", "mais", "melhor", "fazer", "ter", "tem", "precisa", "preciso", "empresa", "minha", "meu", "nao", "sem", "tenho", "quero", "devo", "pode", "posso", "porque", "quando", "onde"]);
+
+/** Palavras que carregam o assunto (sem "como", "vale a pena", "empresa"...). */
+export function topicWords(s: string): string[] {
+  return fold(s)
+    .split(" ")
+    .map((w) => w.replace(/s$/, ""))
+    .filter((w) => w.length > 2 && !STOP.has(w));
+}
+
+/**
+ * Acha a frase de procura que combina de verdade com uma palavra-chave (para mostrar o motivo):
+ * as palavras de assunto precisam bater nas duas direções.
+ */
 export function matchDemand(scan: DemandScan | null, keyword: string): DemandTerm | null {
   if (!scan) return null;
   const kw = fold(keyword);
-  const words = kw.split(" ").filter((w) => w.length > 2);
+  const words = topicWords(keyword);
+  if (!words.length) return null;
   let best: { t: DemandTerm; overlap: number } | null = null;
   for (const t of scan.terms) {
     const f = fold(t.phrase);
     if (f === kw) return t;
-    const overlap = words.filter((w) => f.includes(w)).length / Math.max(1, words.length);
-    if (overlap >= 0.75 && (!best || overlap > best.overlap || (overlap === best.overlap && t.score > best.t.score))) best = { t, overlap };
+    const tw = topicWords(t.phrase);
+    if (!tw.length) continue;
+    const a = words.filter((w) => tw.includes(w)).length / words.length;
+    const b = tw.filter((w) => words.includes(w)).length / tw.length;
+    const overlap = Math.min(a, b);
+    if (a >= 0.75 && b >= 0.6 && (!best || overlap > best.overlap || (overlap === best.overlap && t.score > best.t.score))) best = { t, overlap };
   }
   return best?.t ?? null;
 }
