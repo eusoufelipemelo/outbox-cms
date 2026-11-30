@@ -9,13 +9,17 @@ import { ProfileGate } from "@/components/shell/profile-gate";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const user = await requireUser();
-  const [pendingCount, clientsRes, changeCount, clientCount, topicCount] = await Promise.all([
+  const [pendingCount, clientsRes, changeCount, clientCount, topicCount, pixCount] = await Promise.all([
     user.role === "admin" ? countPendingProfiles() : Promise.resolve(0),
     // lista curta para a busca rápida (⌘K) achar clientes de qualquer tela
     db().from("clients").select("id, name, segment, city, state").neq("status", "archived").order("name"),
     countChangeRequests(),
     user.role === "admin" ? countPendingClientAccounts() : Promise.resolve(0),
     countSuggestedTopics(),
+    // PIX de análise extra avisados pelos clientes, esperando a conferência
+    user.role === "admin"
+      ? db().from("topic_reviews").select("id", { count: "exact", head: true }).eq("payment_pending", true).then((r) => r.count ?? 0)
+      : Promise.resolve(0),
   ]);
   return (
     <div className="app-ios min-h-dvh">
@@ -23,7 +27,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         user={{ name: user.name, email: user.email, role: user.role, avatarUrl: user.avatarUrl, jobTitle: user.jobTitle }}
         pendingCount={pendingCount}
         changeCount={changeCount + topicCount}
-        clientCount={clientCount}
+        clientCount={clientCount + pixCount}
         signOut={signOut}
         clients={(clientsRes.data ?? []) as { id: string; name: string; segment: string | null; city: string | null; state: string | null }[]}
       />

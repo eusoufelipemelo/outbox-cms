@@ -5,22 +5,48 @@ import { listPortalTopics } from "@/lib/data/client-area";
 import { ClientPageHeader } from "@/components/client-area/shell";
 import { RemoveTopicButton, TopicForm } from "@/components/client-area/topic-form";
 import { formatDate } from "@/lib/utils";
+import { db } from "@/lib/supabase/admin";
+import { FREE_ANALYSES, type TopicSuggestion } from "@/lib/research/topic-review";
 
 export const metadata: Metadata = { title: "Sugerir temas" };
 
 export default async function TopicsPage() {
-  const { company } = await requireClient();
-  const { queue, done } = await listPortalTopics(company.id);
+  const { company, account } = await requireClient();
+  const [{ queue, done }, openReview] = await Promise.all([
+    listPortalTopics(company.id),
+    // análise em andamento deste usuário (volta onde parou)
+    db()
+      .from("topic_reviews")
+      .select("id, title, notes, analyses, paid_credits, payment_pending, suggestions")
+      .eq("client_id", company.id)
+      .eq("account_id", account.id)
+      .eq("status", "open")
+      .order("updated_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
+  const r = openReview.data as {
+    id: string;
+    title: string;
+    notes: string | null;
+    analyses: number;
+    paid_credits: number;
+    payment_pending: boolean;
+    suggestions: TopicSuggestion[] | null;
+  } | null;
+  const initialReview = r
+    ? { id: r.id, title: r.title, notes: r.notes, analyses: r.analyses, allowed: FREE_ANALYSES + r.paid_credits, suggestions: r.suggestions ?? [], paymentPending: r.payment_pending }
+    : null;
 
   return (
     <div>
       <ClientPageHeader
         title="Sugerir temas"
-        description="Você conhece as dúvidas dos seus clientes melhor do que ninguém. Mande o assunto e a OutBox transforma em artigo para o seu site."
+        description="Você conhece as dúvidas dos seus clientes melhor do que ninguém. Mande o assunto: o sistema compara com o que as pessoas buscam no Google, sugere a melhor forma de escrever e a OutBox transforma em artigo para o seu site."
       />
 
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-12">
-        <TopicForm />
+        <TopicForm initialReview={initialReview} />
 
         <div className="space-y-10">
           <section aria-labelledby="fila">

@@ -47,7 +47,7 @@ function badgeFor(href: string, c: Counts) {
 
 function badgeLabel(href: string, n: number) {
   if (href === "/") return n === 1 ? " pedido de ajuste de cliente" : " pedidos de ajuste de clientes";
-  if (href === "/area-do-cliente") return n === 1 ? " cliente pedindo acesso" : " clientes pedindo acesso";
+  if (href === "/area-do-cliente") return n === 1 ? " pendência de cliente (acesso ou PIX)" : " pendências de clientes (acesso ou PIX)";
   return n === 1 ? " conta aguardando aprovação" : " contas aguardando aprovação";
 }
 
