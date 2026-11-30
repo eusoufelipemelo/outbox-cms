@@ -277,3 +277,22 @@ export function matchGsc(d: SearchData | null, keyword: string): (GscQuery & { k
   }
   return null;
 }
+
+/**
+ * Tira as buscas pelo nome da própria empresa ("dr moveleiro", "casa 46"): não viram pauta de blog.
+ * Uma busca é de marca quando traz todas as palavras do nome (ou o nome colado, como no domínio).
+ */
+export function withoutBrand(d: SearchData | null, name: string): SearchData | null {
+  if (!d) return d;
+  const tokens = fold(name)
+    .replace(/[^a-z0-9 ]/g, " ")
+    .split(/\s+/)
+    .filter((t) => t.length >= 2 && !["de", "da", "do", "das", "dos", "e"].includes(t));
+  if (!tokens.length) return d;
+  const glued = tokens.join("");
+  const isBrand = (q: GscQuery) => {
+    const f = fold(q.query).replace(/[^a-z0-9 ]/g, " ");
+    return f.replace(/\s+/g, "").includes(glued) || tokens.every((t) => f.split(/\s+/).includes(t));
+  };
+  return { ...d, nearTop: d.nearTop.filter((q) => !isBrand(q)), rising: d.rising.filter((q) => !isBrand(q)), top: d.top.filter((q) => !isBrand(q)) };
+}

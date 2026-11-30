@@ -1,6 +1,6 @@
 import "server-only";
 import { cityList, coreOf, demandBlock, matchDemand, scanDemand, trendingBrazil, trendsUrl } from "@/lib/research/demand";
-import { clientSearchData, gscBlock, matchGsc } from "@/lib/google/search-console";
+import { clientSearchData, gscBlock, matchGsc, withoutBrand } from "@/lib/google/search-console";
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
@@ -867,7 +867,7 @@ const handlers: Handlers = {
       trendingBrazil().catch(() => []),
       // dados reais do site do cliente (Search Console), quando conectado e o site estiver lá
       input.clientId
-        ? clientSearchData(input.clientId).catch((err) => {
+        ? clientSearchData(input.clientId).then((d) => withoutBrand(d, client.name)).catch((err) => {
             console.warn("[pautas] search console:", err instanceof Error ? err.message : err);
             return null;
           })
