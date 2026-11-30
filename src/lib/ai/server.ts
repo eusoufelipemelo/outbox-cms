@@ -856,7 +856,9 @@ const handlers: Handlers = {
     const [client, publishedTitles] = await Promise.all([loadClient(input.clientId), loadPublishedTitles(input.clientId)]);
     if (!client) throw new AiError("Escolha um cliente para gerar pautas.", 400);
     // procura real antes da IA: sugestões do Google em torno do foco, das palavras-chave e dos serviços do cliente
-    const seeds = [input.focus, ...client.keywords.slice(0, 2), ...client.services.slice(0, 2), client.segment]
+    // segmento longo ("Indústria de Móveis Planejados") também entra pelo núcleo ("móveis planejados")
+    const segmentCore = client.segment && client.segment.trim().split(/\s+/).length >= 3 ? client.segment.trim().split(/\s+/).slice(-2).join(" ") : null;
+    const seeds = [input.focus, ...client.keywords.slice(0, 2), ...client.services.slice(0, 2), client.segment, segmentCore]
       .filter((s): s is string => Boolean(s && s.trim()))
       .map(coreOf);
     const [demandScan, trending] = await Promise.all([

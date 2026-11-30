@@ -135,7 +135,7 @@ export function IdeasBoard({
     <div className="space-y-6">
       <Panel
         title="Gerar pautas"
-        description="A IA parte do segmento, dos serviços, da cidade e das palavras-chave do cliente, considera a época do ano e evita repetir o que já está no ar."
+        description="Antes de sugerir, o CMS consulta o que as pessoas estão buscando no Google sobre os serviços e a cidade do cliente. A IA parte dessa procura real, considera a época do ano e evita repetir o que já está no ar."
       >
         {!aiEnabled ? (
           <p role="status" className="mb-5 rounded-[var(--radius-control)] bg-warn-soft px-3 py-2 text-sm text-warn">

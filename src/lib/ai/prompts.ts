@@ -498,7 +498,7 @@ Sugira exatamente ${input.count} pautas (ideias de artigo) que tragam visitas qu
 - Sazonalidade: se houver datas, estações ou períodos do Brasil nos próximos 1 a 3 meses que mudam a procura por esses serviços (ex.: volta às aulas, Dia das Mães, férias, Black Friday, fim de ano, verão, inverno, declaração do imposto de renda), inclua de 1 a 3 pautas aproveitando isso. Se nada for relevante para o segmento, não force.
 ${
   input.demand
-    ? `- Procura real: <procura_real> traz as sugestões de busca do Google agora, como as pessoas digitam. Baseie a maioria das pautas (pelo menos ${Math.max(1, Math.ceil(input.count * 0.6))} de ${input.count}) nessas frases: a keyword deve ser uma frase de lá, escrita do mesmo jeito (pode corrigir acento), de preferência as de nota maior, as perguntas e as locais. As outras podem sair do conhecimento do segmento.`
+    ? `- Procura real: <procura_real> traz as sugestões de busca do Google agora, como as pessoas digitam. Baseie a maioria das pautas (pelo menos ${Math.max(1, Math.ceil(input.count * 0.6))} de ${input.count}) nessas frases: a keyword deve ser uma frase de lá, escrita do mesmo jeito (pode corrigir acento), de preferência as de nota maior, as perguntas e as locais. As outras podem sair do conhecimento do segmento. As sugestões não medem volume: no angle, não diga "mais buscado" nem "em alta"; diga, quando for o caso, que a busca aparece nas sugestões do Google.`
     : ""
 }
 ${
