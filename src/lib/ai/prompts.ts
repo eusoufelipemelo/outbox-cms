@@ -504,7 +504,7 @@ ${
 }
 ${
   input.search
-    ? `- Search Console: <search_console> traz o que já faz o site do cliente aparecer no Google. É o dado mais valioso: inclua de 2 a ${Math.max(2, Math.ceil(input.count / 3))} pautas para buscas "quase na primeira página" ou "subindo", com a keyword igual à busca de lá. Se a página que já aparece para essa busca for um artigo sobre o mesmo assunto, proponha um ângulo complementar (dúvida vizinha, comparação, caso local), nunca o mesmo artigo de novo, para não competir com a página que já existe. As buscas de "o que mais traz impressões" mostram assuntos já cobertos: não repita.`
+    ? `- Search Console: <search_console> traz o que já faz o site do cliente aparecer no Google. É o dado mais valioso: inclua de 2 a ${Math.max(2, Math.ceil(input.count / 3))} pautas para buscas "quase na primeira página" ou "subindo", com a keyword igual à busca de lá (o título continua em português natural, não precisa repetir a busca palavra por palavra). Se a página que já aparece para essa busca for um artigo sobre o mesmo assunto, proponha um ângulo complementar (dúvida vizinha, comparação, caso local), nunca o mesmo artigo de novo, para não competir com a página que já existe. As buscas de "o que mais traz impressões" mostram assuntos já cobertos: não repita.`
     : ""
 }
 ${
@@ -512,6 +512,8 @@ ${
     ? "- <em_alta_brasil> é o que mais se busca hoje no Brasil (Google Trends). Use só se um item tiver ligação real e direta com o segmento do cliente; quase sempre não terá, e aí ignore. Nada político."
     : ""
 }
+- Filtro de público (vale para <procura_real>, <search_console> e <em_alta_brasil>): só aproveite buscas de quem pode comprar do cliente ou é o público dele. Descarte buscas de quem quer trabalhar ou competir no mesmo ramo (ex.: "vender sites", "como abrir uma marcenaria", "curso de", "vagas"), buscas por outra empresa, produto de terceiros que o cliente não vende, escritório ou endereço de empresas, e frases sem sentido. Busca local só vale no formato serviço + cidade onde o cliente atende (ex.: "marcenaria em Campinas"), nunca "empresa X + cidade".
+- Títulos em português correto e natural, como um editor escreveria: nada de colar a busca crua quando ela soa quebrada ("como conteúdo gerado por ia ranqueia funciona" vira "Como o conteúdo feito com IA ranqueia no Google"). A keyword pode manter a forma da busca.
 - Não repita nem parafraseie os títulos já publicados em <publicados>; traga ângulos novos ou aprofundamentos.
 - Títulos diferentes entre si, sem duas pautas para a mesma busca.
 
