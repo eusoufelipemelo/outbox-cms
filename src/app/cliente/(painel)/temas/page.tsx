@@ -6,36 +6,37 @@ import { ClientPageHeader } from "@/components/client-area/shell";
 import { RemoveTopicButton, TopicForm } from "@/components/client-area/topic-form";
 import { formatDate } from "@/lib/utils";
 import { db } from "@/lib/supabase/admin";
-import { FREE_ANALYSES, type TopicSuggestion } from "@/lib/research/topic-review";
+import { freeUsedThisMonth, paidLeftOf, type TopicSuggestion } from "@/lib/research/topic-review";
 
 export const metadata: Metadata = { title: "Sugerir temas" };
 
 export default async function TopicsPage() {
   const { company, account } = await requireClient();
-  const [{ queue, done }, openReview] = await Promise.all([
+  const [{ queue, done }, openReview, freeUsed] = await Promise.all([
     listPortalTopics(company.id),
     // análise em andamento deste usuário (volta onde parou)
     db()
       .from("topic_reviews")
-      .select("id, title, notes, analyses, paid_credits, payment_pending, suggestions")
+      .select("id, title, notes, paid_credits, payment_pending, suggestions, history")
       .eq("client_id", company.id)
       .eq("account_id", account.id)
       .eq("status", "open")
       .order("updated_at", { ascending: false })
       .limit(1)
       .maybeSingle(),
+    freeUsedThisMonth(company.id),
   ]);
   const r = openReview.data as {
     id: string;
     title: string;
     notes: string | null;
-    analyses: number;
     paid_credits: number;
     payment_pending: boolean;
     suggestions: TopicSuggestion[] | null;
+    history: unknown;
   } | null;
   const initialReview = r
-    ? { id: r.id, title: r.title, notes: r.notes, analyses: r.analyses, allowed: FREE_ANALYSES + r.paid_credits, suggestions: r.suggestions ?? [], paymentPending: r.payment_pending }
+    ? { id: r.id, title: r.title, notes: r.notes, suggestions: r.suggestions ?? [], paymentPending: r.payment_pending, freeUsed, paidLeft: paidLeftOf(r) }
     : null;
 
   return (
@@ -46,7 +47,7 @@ export default async function TopicsPage() {
       />
 
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-12">
-        <TopicForm initialReview={initialReview} />
+        <TopicForm initialReview={initialReview} freeUsed={freeUsed} />
 
         <div className="space-y-10">
           <section aria-labelledby="fila">

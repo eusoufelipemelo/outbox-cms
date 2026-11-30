@@ -5,23 +5,24 @@ import { db } from "@/lib/supabase/admin";
 import { env } from "@/lib/env";
 import { requireAdmin } from "@/lib/auth";
 import { PREVIEW_BLOCKED, requireClient } from "@/lib/client-auth";
-import { analyzeTheme, FREE_ANALYSES, type TopicSuggestion } from "@/lib/research/topic-review";
+import { analysisEvents, analyzeTheme, FREE_ANALYSES, freeUsedThisMonth, paidLeftOf, type AnalysisEvent, type TopicSuggestion } from "@/lib/research/topic-review";
 import { EXTRA_ANALYSIS_PRICE, pixCharge } from "@/lib/pix";
 import { sendMessage, telegramEnabled } from "@/lib/automation/telegram";
 import type { ActionResult } from "@/lib/types";
 
-// Análise do tema na área do cliente: 2 análises por tema; as extras custam R$ 53,20 no PIX
-// e a OutBox libera à mão depois de conferir o pagamento.
+// Análise do tema na área do cliente: 2 análises grátis por cliente em cada mês. Da 3ª em diante,
+// cada análise custa R$ 53,20 no PIX; a OutBox confere e libera uma análise por pagamento.
 
 export type ReviewState = {
   id: string;
   title: string;
   notes: string | null;
-  analyses: number;
-  /** Análises a que o tema tem direito: as 2 incluídas mais as extras pagas e liberadas. */
-  allowed: number;
   suggestions: TopicSuggestion[];
   paymentPending: boolean;
+  /** Análises grátis já usadas no mês (de FREE_ANALYSES). */
+  freeUsed: number;
+  /** Análises pagas liberadas para este tema e ainda não usadas. */
+  paidLeft: number;
 };
 
 type Row = {
@@ -39,14 +40,14 @@ type Row = {
 
 const FIELDS = "id, client_id, title, notes, analyses, paid_credits, payment_pending, suggestions, history, status";
 
-const toState = (r: Row): ReviewState => ({
+const toState = (r: Row, freeUsed: number): ReviewState => ({
   id: r.id,
   title: r.title,
   notes: r.notes,
-  analyses: r.analyses,
-  allowed: FREE_ANALYSES + r.paid_credits,
   suggestions: Array.isArray(r.suggestions) ? r.suggestions : [],
   paymentPending: r.payment_pending,
+  freeUsed,
+  paidLeft: paidLeftOf(r),
 });
 
 const txidOf = (id: string) => `ANL${id.replace(/-/g, "").slice(0, 12).toUpperCase()}`;
@@ -59,10 +60,13 @@ async function loadOwn(id: string, clientId: string): Promise<Row | null> {
 
 type AnalyzeResult = { ok: true; review: ReviewState } | { ok: false; message: string; blocked?: boolean; review?: ReviewState };
 
-/** Analisa o tema (novo ou o mesmo, reescrito). Conta 1 análise; passou do limite, bloqueia. */
+/**
+ * Analisa o tema (novo ou o mesmo, reescrito). Usa a cota grátis do mês; acabou, usa uma análise paga
+ * liberada para este tema; sem nenhuma, bloqueia e oferece o PIX.
+ */
 export async function analyzeTopic(input: { reviewId?: string | null; title: string; notes?: string }): Promise<AnalyzeResult> {
-  // em "Ver como o cliente" a equipe pode testar a análise: fica no nome de quem testou, o cliente não vê
-  const { account, company } = await requireClient();
+  // em "Ver como o cliente" a equipe pode testar: a análise fica no nome de quem testou e não gasta a cota do cliente
+  const { account, company, preview } = await requireClient();
   const title = input.title.trim().replace(/\s+/g, " ").slice(0, 200);
   const notes = (input.notes ?? "").trim().slice(0, 1500) || null;
   if (title.length < 5) return { ok: false, message: "Escreva o tema do artigo em uma frase." };
@@ -77,12 +81,15 @@ export async function analyzeTopic(input: { reviewId?: string | null; title: str
     if (error || !data) return { ok: false, message: "Não foi possível analisar agora. Tente de novo." };
     row = data as Row;
   }
-  if (row.analyses >= FREE_ANALYSES + row.paid_credits) {
+
+  const freeUsed = await freeUsedThisMonth(company.id);
+  const free = preview || freeUsed < FREE_ANALYSES;
+  if (!free && paidLeftOf(row) <= 0) {
     return {
       ok: false,
       blocked: true,
-      review: toState(row),
-      message: `Você já usou as ${FREE_ANALYSES} análises incluídas para este tema. Cada nova análise tem um custo extra de ${price}.`,
+      review: toState(row, freeUsed),
+      message: `Você já usou as ${FREE_ANALYSES} análises gratuitas deste mês. Cada nova análise tem um custo extra de ${price}.`,
     };
   }
 
@@ -90,24 +97,26 @@ export async function analyzeTopic(input: { reviewId?: string | null; title: str
   try {
     suggestions = await analyzeTheme(company.id, title, notes);
   } catch (err) {
-    return { ok: false, message: err instanceof Error ? err.message : "Não foi possível analisar agora. Tente de novo.", review: toState(row) };
+    return { ok: false, message: err instanceof Error ? err.message : "Não foi possível analisar agora. Tente de novo.", review: toState(row, freeUsed) };
   }
-  if (!suggestions.length) return { ok: false, message: "A análise não trouxe sugestões. Envie o tema como está ou tente outra frase.", review: toState(row) };
+  if (!suggestions.length) return { ok: false, message: "A análise não trouxe sugestões. Envie o tema como está ou tente outra frase.", review: toState(row, freeUsed) };
 
-  const history = [...(Array.isArray(row.history) ? row.history : []), ...(row.suggestions?.length ? [{ title: row.title, suggestions: row.suggestions }] : [])];
+  const event: AnalysisEvent = { at: new Date().toISOString(), free, ...(preview ? { preview: true } : {}), title, suggestions };
+  const history = [...analysisEvents(row.history), event];
   // só conta se ninguém analisou ao mesmo tempo (dois cliques seguidos não gastam duas análises de uma vez)
   const { data: updated } = await db()
     .from("topic_reviews")
-    .update({ title, notes, suggestions, history, analyses: row.analyses + 1, updated_at: new Date().toISOString() })
+    .update({ title, notes, suggestions, history, analyses: row.analyses + 1, updated_at: event.at })
     .eq("id", row.id)
     .eq("analyses", row.analyses)
     .select(FIELDS)
     .maybeSingle();
+  const after = await freeUsedThisMonth(company.id);
   if (!updated) {
     const again = await loadOwn(row.id, company.id);
-    return again ? { ok: true, review: toState(again) } : { ok: false, message: "Não foi possível salvar a análise. Tente de novo." };
+    return again ? { ok: true, review: toState(again, after) } : { ok: false, message: "Não foi possível salvar a análise. Tente de novo." };
   }
-  return { ok: true, review: toState(updated as Row) };
+  return { ok: true, review: toState(updated as Row, after) };
 }
 
 /** Manda para a fila o tema escolhido (uma das versões sugeridas ou o texto do cliente). */
@@ -187,7 +196,7 @@ export async function confirmPixPaid(reviewId: string): Promise<{ ok: boolean; m
 
 /* ───────────── equipe ───────────── */
 
-/** PIX conferido: libera mais 1 análise para o tema. */
+/** PIX conferido: libera 1 análise paga para o tema (vale uma única vez). */
 export async function releaseExtraAnalysis(reviewId: string): Promise<ActionResult> {
   await requireAdmin();
   const { data } = await db().from("topic_reviews").select("paid_credits").eq("id", reviewId).maybeSingle();

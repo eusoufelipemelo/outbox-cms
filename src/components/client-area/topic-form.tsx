@@ -21,7 +21,9 @@ import {
  * Novo tema com análise: o CMS compara o tema com o que as pessoas buscam no Google (e com o
  * Search Console do site) e sugere até 3 versões. 2 análises por tema; as extras pedem PIX.
  */
-export function TopicForm({ initialReview }: { initialReview?: ReviewState | null }) {
+const FREE_PER_MONTH = 2;
+
+export function TopicForm({ initialReview, freeUsed: initialFreeUsed = 0 }: { initialReview?: ReviewState | null; freeUsed?: number }) {
   const [review, setReview] = useState<ReviewState | null>(initialReview ?? null);
   const [title, setTitle] = useState(initialReview?.title ?? "");
   const [notes, setNotes] = useState(initialReview?.notes ?? "");
@@ -33,10 +35,10 @@ export function TopicForm({ initialReview }: { initialReview?: ReviewState | nul
   const [action, setAction] = useState<"analyze" | "send" | "pix" | "paid" | null>(null);
   const router = useRouter();
 
-  const used = review?.analyses ?? 0;
-  const allowed = review?.allowed ?? 2;
-  const left = Math.max(0, allowed - used);
-  const outOfAnalyses = Boolean(review) && left === 0;
+  const freeUsed = review?.freeUsed ?? initialFreeUsed;
+  const freeLeft = Math.max(0, FREE_PER_MONTH - freeUsed);
+  const paidLeft = review?.paidLeft ?? 0;
+  const outOfAnalyses = freeLeft === 0 && paidLeft === 0;
 
   const run = (kind: typeof action, fn: () => Promise<void>) => {
     setAction(kind);
@@ -170,7 +172,8 @@ export function TopicForm({ initialReview }: { initialReview?: ReviewState | nul
       {(blocked || outOfAnalyses) && review && !review.paymentPending ? (
         <div className="space-y-3 rounded-[var(--radius-control)] border border-warn/30 bg-warn-soft p-4">
           <p className="text-[14px] text-warn">
-            <b>Você já usou as {allowed} análises deste tema.</b> Cada nova análise tem um custo extra de R$ 53,20. Você pode enviar uma das versões acima sem pagar nada.
+            <b>Você já usou as {FREE_PER_MONTH} análises gratuitas deste mês.</b> Cada nova análise tem um custo extra de R$ 53,20 e cada pagamento libera uma análise.{" "}
+            {hasSuggestions ? "Você pode enviar uma das versões acima sem pagar nada." : "Você pode enviar o seu tema como está sem pagar nada."}
           </p>
           {pix ? (
             <div className="space-y-3 rounded-[var(--radius-control)] bg-surface p-4">
@@ -220,20 +223,22 @@ export function TopicForm({ initialReview }: { initialReview?: ReviewState | nul
           </>
         ) : (
           <>
-            <Button size="lg" loading={pending && action === "analyze"} disabled={title.trim().length < 5 || pending} onClick={analyze} className="w-full justify-center sm:w-auto">
-              <Sparkles className="size-4" aria-hidden />
-              Analisar tema
-            </Button>
-            {!review ? (
-              <Button variant="ghost" size="lg" loading={pending && action === "send"} disabled={title.trim().length < 5 || pending} onClick={sendPlain} className="w-full justify-center sm:w-auto">
-                Enviar sem analisar
+            {!(outOfAnalyses && review) ? (
+              <Button size="lg" loading={pending && action === "analyze"} disabled={title.trim().length < 5 || pending} onClick={analyze} className="w-full justify-center sm:w-auto">
+                <Sparkles className="size-4" aria-hidden />
+                Analisar tema
               </Button>
             ) : null}
+            <Button variant="ghost" size="lg" loading={pending && action === "send"} disabled={title.trim().length < 5 || pending} onClick={sendPlain} className="w-full justify-center sm:w-auto">
+              Enviar sem analisar
+            </Button>
           </>
         )}
       </div>
       <p className="text-[12.5px] text-faint">
-        {review ? `Análises deste tema: ${Math.min(used, allowed)} de ${allowed}.` : "Cada tema tem 2 análises incluídas. A análise leva uns 20 segundos."}{" "}
+        {`Análises gratuitas deste mês: ${Math.min(freeUsed, FREE_PER_MONTH)} de ${FREE_PER_MONTH}.`}
+        {paidLeft > 0 ? ` Você tem ${paidLeft === 1 ? "1 análise paga liberada" : `${paidLeft} análises pagas liberadas`}.` : ""}
+        {!review ? " A análise leva uns 20 segundos." : ""}{" "}
         {review ? (
           <button type="button" onClick={restart} className="cursor-pointer text-muted underline underline-offset-2 hover:text-ink">
             Começar outro tema

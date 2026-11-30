@@ -20,7 +20,37 @@ function onTopic<T extends { phrase?: string; query?: string }>(items: T[], word
  * do tema com mais chance no Google, sem mudar o assunto que o cliente quer.
  */
 
+/** Análises grátis por cliente em cada mês (somando todos os temas). Da 3ª em diante, R$ 53,20 cada. */
 export const FREE_ANALYSES = 2;
+
+/** Uma análise feita: grátis (cota do mês) ou paga (PIX liberado pela OutBox). Prévia da equipe não conta. */
+export type AnalysisEvent = { at: string; free: boolean; preview?: boolean; title?: string; suggestions?: TopicSuggestion[] };
+
+export function analysisEvents(history: unknown): AnalysisEvent[] {
+  return (Array.isArray(history) ? history : []).filter(
+    (e): e is AnalysisEvent => Boolean(e) && typeof e === "object" && typeof (e as AnalysisEvent).at === "string" && typeof (e as AnalysisEvent).free === "boolean",
+  );
+}
+
+/** Início do mês corrente no horário de Brasília (o limite vira no dia 1º à meia-noite). */
+export function monthStartBr(now = new Date()): string {
+  const [y, m] = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit" }).format(now).split("-");
+  return new Date(`${y}-${m}-01T00:00:00-03:00`).toISOString();
+}
+
+/** Análises grátis que o cliente já usou neste mês. */
+export async function freeUsedThisMonth(clientId: string): Promise<number> {
+  const start = monthStartBr();
+  const { data } = await db().from("topic_reviews").select("history").eq("client_id", clientId).gte("updated_at", start);
+  return ((data ?? []) as { history: unknown }[])
+    .flatMap((r) => analysisEvents(r.history))
+    .filter((e) => e.free && !e.preview && e.at >= start).length;
+}
+
+/** Análises pagas liberadas e ainda não usadas neste tema. */
+export function paidLeftOf(row: { paid_credits: number; history: unknown }): number {
+  return Math.max(0, row.paid_credits - analysisEvents(row.history).filter((e) => !e.free && !e.preview).length);
+}
 
 export type TopicSuggestion = {
   title: string;
