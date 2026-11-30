@@ -167,7 +167,10 @@ export function matchDemand(scan: DemandScan | null, keyword: string): DemandTer
     if (f === kw) return t;
     const tw = topicWords(t.phrase);
     if (!tw.length) continue;
-    const a = words.filter((w) => tw.includes(w)).length / words.length;
+    const common = words.filter((w) => tw.includes(w)).length;
+    // uma palavra em comum só vale se a frase trouxer a palavra-chave inteira ("site" não prova "vale a pena ter site")
+    if (common < Math.min(2, words.length) || (words.length === 1 && !f.includes(kw))) continue;
+    const a = common / words.length;
     const b = tw.filter((w) => words.includes(w)).length / tw.length;
     const overlap = Math.min(a, b);
     if (a >= 0.75 && b >= 0.6 && (!best || overlap > best.overlap || (overlap === best.overlap && t.score > best.t.score))) best = { t, overlap };
