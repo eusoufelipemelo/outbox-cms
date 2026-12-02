@@ -153,13 +153,13 @@ function coverHeadSize(chars: number): number {
   return chars > 80 ? 52 : chars > 60 ? 58 : chars > 44 ? 66 : chars > 30 ? 76 : 88;
 }
 
-/** Rodapé do formato editorial: "Felipe Melo | IA na prática". */
+/** Rodapé do formato editorial: "Felipe Melo | OutBox". */
 function Signature({ name, color }: { name: string; color: string }) {
   return (
     <div style={{ display: "flex", justifyContent: "center", alignItems: "center", fontSize: 22, fontWeight: 700, letterSpacing: "0.14em", color, textTransform: "uppercase" }}>
       {name}
       <div style={{ display: "flex", width: 2, height: 24, background: color, margin: "0 18px", opacity: 0.6 }} />
-      IA na prática
+      OutBox
     </div>
   );
 }

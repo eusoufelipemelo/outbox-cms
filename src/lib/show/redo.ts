@@ -3,7 +3,8 @@ import { z } from "zod";
 import { generate } from "@/lib/ai/server";
 import { db } from "@/lib/supabase/admin";
 import { upload } from "@/lib/instagram/compose";
-import { bookPhoto, makeCoverImage, makeSupportImage, renderSpec, showContext, slideLabel } from "./compose";
+import { bookPhoto, laminaVideo, makeCoverImage, makeSupportImage, renderSpec, showContext, slideLabel } from "./compose";
+import { uploadVideo } from "@/lib/instagram/compose";
 import type { SlideSpec } from "./spec";
 
 /** O que dá para mudar numa lâmina. Campos vazios ou ausentes mantêm o que já estava. */
@@ -89,7 +90,7 @@ Pedido do Felipe: ${instruction}`,
   };
 }
 
-type Slide = { url: string; title?: string; text?: string; spec?: SlideSpec; photo_id?: string };
+type Slide = { url: string; video?: string | null; title?: string; text?: string; spec?: SlideSpec; photo_id?: string };
 
 const tidy = (v: string | undefined, max: number) => (v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 
@@ -157,8 +158,12 @@ export async function redoShowSlide(postId: string, index: number, input: SlideP
   // foto nova começa sem aproximação
   if ((patch.newImage || patch.newPhoto) && !patch.zoom) next = { ...next, zoom: undefined };
 
-  const buf = await renderSpec(next, ctx.author);
+  const base = await renderSpec(next, ctx.author);
+  // lâmina com movimento: refaz o vídeo também (e a capa do vídeo vira a imagem da lâmina)
+  const mov = await laminaVideo(next, base);
+  const buf = mov?.poster ?? base;
   const url = await upload(row.client_id, buf, `programa-lamina-${index + 1}`);
+  const video = mov ? await uploadVideo(row.client_id, mov.mp4, `programa-lamina-${index + 1}`) : null;
   const programName = next.kind === "tweet" ? next.program : (row.slides[0]?.title ?? "").split(":")[0] || "Programa";
 
   // relê na hora de gravar: outra lâmina pode ter sido refeita enquanto esta era gerada
@@ -169,6 +174,7 @@ export async function redoShowSlide(postId: string, index: number, input: SlideP
   slides[index] = {
     ...slides[index],
     url,
+    video,
     ...slideLabel(next, programName, index),
     spec: next,
     ...(next.kind === "closing" && next.photoId ? { photo_id: next.photoId } : {}),

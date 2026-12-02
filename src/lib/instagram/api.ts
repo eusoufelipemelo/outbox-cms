@@ -34,11 +34,11 @@ async function call<T>(acc: IgAccount, path: string, params: Record<string, stri
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function waitReady(acc: IgAccount, containerId: string): Promise<void> {
-  for (let i = 0; i < 20; i++) {
+async function waitReady(acc: IgAccount, containerId: string, tentativas = 20): Promise<void> {
+  for (let i = 0; i < tentativas; i++) {
     const r = await call<{ status_code?: string }>(acc, containerId, { fields: "status_code" }, "GET");
     if (!r.status_code || r.status_code === "FINISHED" || r.status_code === "PUBLISHED") return;
-    if (r.status_code === "ERROR" || r.status_code === "EXPIRED") throw new IgError("O Instagram recusou a imagem (formato ou tamanho). Confira se é JPEG e tem no máximo 8 MB.", 422);
+    if (r.status_code === "ERROR" || r.status_code === "EXPIRED") throw new IgError("O Instagram recusou a mídia (formato ou tamanho). Imagem: JPEG até 8 MB. Vídeo: MP4 H.264.", 422);
     await sleep(3000);
   }
   throw new IgError("O Instagram demorou demais para processar a imagem. Tente de novo.", 504);
@@ -57,15 +57,21 @@ export async function publishImage(acc: IgAccount, imageUrl: string, caption: st
   return publish(acc, c.id);
 }
 
-/** Carrossel (2 a 10 imagens, todas cortadas na proporção da primeira). */
-export async function publishCarousel(acc: IgAccount, imageUrls: string[], caption: string) {
-  const urls = imageUrls.slice(0, 10);
-  if (urls.length < 2) return publishImage(acc, urls[0], caption);
+/** Carrossel (2 a 10 itens). Cada item é imagem ou, quando tem `video`, vídeo (lâmina com movimento). */
+export async function publishCarousel(acc: IgAccount, items: (string | { url: string; video?: string | null })[], caption: string) {
+  const list = items.slice(0, 10).map((it) => (typeof it === "string" ? { url: it, video: null } : { url: it.url, video: it.video ?? null }));
+  if (list.length < 2 && !list[0]?.video) return publishImage(acc, list[0].url, caption);
   const children: string[] = [];
-  for (const url of urls) {
-    const c = await call<{ id: string }>(acc, `${acc.igUserId}/media`, { image_url: url, is_carousel_item: "true" });
-    await waitReady(acc, c.id);
-    children.push(c.id);
+  for (const it of list) {
+    if (it.video) {
+      const c = await call<{ id: string }>(acc, `${acc.igUserId}/media`, { media_type: "VIDEO", video_url: it.video, is_carousel_item: "true" });
+      await waitReady(acc, c.id, 60); // vídeo demora mais para processar (até ~3 min)
+      children.push(c.id);
+    } else {
+      const c = await call<{ id: string }>(acc, `${acc.igUserId}/media`, { image_url: it.url, is_carousel_item: "true" });
+      await waitReady(acc, c.id);
+      children.push(c.id);
+    }
   }
   const parent = await call<{ id: string }>(acc, `${acc.igUserId}/media`, { media_type: "CAROUSEL", children: children.join(","), caption });
   return publish(acc, parent.id);

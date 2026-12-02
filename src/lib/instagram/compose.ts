@@ -42,6 +42,12 @@ export async function upload(clientId: string, buf: Buffer, name: string): Promi
   return url;
 }
 
+/** Guarda o vídeo de uma lâmina com movimento (MP4) e devolve a URL pública. */
+export async function uploadVideo(clientId: string, buf: Buffer, name: string): Promise<string> {
+  const { url } = await putImage(`instagram/${clientId}/${crypto.randomUUID()}-${name}.mp4`, new Uint8Array(buf), "video/mp4");
+  return url;
+}
+
 /** Cria os rascunhos (carrossel e story) de um artigo já no ar. Devolve os ids em ig_posts. */
 export async function draftFromArticle(
   postId: string,
@@ -155,7 +161,7 @@ async function alsoOnLinkedIn(igPostId: string): Promise<void> {
 export async function publishIgPost(igPostId: string): Promise<{ ok: boolean; message: string; permalink?: string | null }> {
   const { data } = await db().from("ig_posts").select("id, client_id, kind, slides, caption, status, source").eq("id", igPostId).maybeSingle();
   if (!data) return { ok: false, message: "Rascunho não encontrado." };
-  const row = data as { id: string; client_id: string; kind: string; slides: { url: string }[]; caption: string | null; status: string; source: string | null };
+  const row = data as { id: string; client_id: string; kind: string; slides: { url: string; video?: string | null }[]; caption: string | null; status: string; source: string | null };
   if (row.status === "published") return { ok: false, message: "Este post já foi publicado." };
   const acc = await igAccount(row.client_id);
   if (!acc) return { ok: false, message: "Este cliente ainda não conectou o Instagram." };
@@ -164,7 +170,8 @@ export async function publishIgPost(igPostId: string): Promise<{ ok: boolean; me
   if (!claimed?.length) return { ok: false, message: "Este post já está sendo publicado." };
   try {
     const urls = row.slides.map((s) => s.url);
-    const r = row.kind === "story" ? await publishStory(acc, urls[0]) : await publishCarousel(acc, urls, row.caption ?? "");
+    const itens = row.slides.map((s) => ({ url: s.url, video: s.video ?? null }));
+    const r = row.kind === "story" ? await publishStory(acc, urls[0]) : await publishCarousel(acc, itens, row.caption ?? "");
     await db().from("ig_posts").update({ status: "published", ig_media_id: r.id, permalink: r.permalink, published_at: new Date().toISOString() }).eq("id", row.id);
     if (row.source === "show" && row.kind === "carousel") void alsoOnLinkedIn(row.id);
     return { ok: true, message: row.kind === "story" ? "Story publicado" : "Post publicado no Instagram", permalink: r.permalink };
