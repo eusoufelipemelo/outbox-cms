@@ -8,7 +8,7 @@ import { join } from "node:path";
 import sharp from "sharp";
 
 /**
- * Movimento nas lâminas do programa diário (regra do Felipe, 02/12/2026): cada lâmina vira um vídeo
+ * Movimento nas laminas do programa diário (regra do Felipe, 02/12/2026): cada lâmina vira um vídeo
  * curto em que um elemento do mundo do Google entra e se mexe por cima da lâmina (barra de busca
  * digitando, pino do Maps caindo, estrelas preenchendo, velocímetro subindo...). A lâmina em si
  * (texto e foto) continua igual. Saída: MP4 H.264 1080×1350, 4 s, com faixa de áudio muda (o
@@ -314,6 +314,57 @@ export const LUGAR_CAPA: Lugar = { left: 80, top: 860 - 300 - 40 };
 export function lugarEditorial(imageFirst: boolean, temFoto: boolean): Lugar {
   if (!temFoto) return { left: 80, top: 1350 - 300 - 120 };
   return imageFirst ? { left: 100, top: 120 + 520 - 300 - 10 } : { left: 100, top: 1350 - 80 - 300 - 24 };
+}
+
+/** Texto padrão de cada elemento, quando a IA não mandar. */
+const PADRAO: Record<MotionKind, string> = {
+  busca: "negócio perto de mim",
+  pino: "Seu negócio aqui",
+  estrelas: "4,9",
+  velocimetro: "",
+  grafico: "Buscas subindo",
+  check: "Fotos | Horário | Avaliações",
+  notificacao: "Novo post publicado",
+  ia: "Seu texto está pronto",
+};
+
+/** Pistas no texto da lâmina que pedem cada elemento (a ordem importa: a primeira que bater vence). */
+const PISTAS: [MotionKind, RegExp][] = [
+  ["estrelas", /avalia|estrela|depoimento|nota no google/i],
+  ["grafico", /trends|tend[eê]ncia|sobe|subindo|cresc|evolu|aumenta/i],
+  ["velocimetro", /velocidade|r[aá]pid|lent|pagespeed|diagn[oó]stico|nota de 0|nota 100|0 a 100/i],
+  ["pino", /\bmaps?\b|mapa|perto de|cidade|bairro|endere[cç]o|local/i],
+  ["busca", /busca|procura|pesquis|digita|google/i],
+  ["ia", /\bia\b|intelig[eê]ncia|chatgpt|gemini|claude|comando|prompt/i],
+  ["check", /checklist|passo|tarefa|lista|confere|ajuste/i],
+  ["notificacao", /post|publica|novidade|artigo|blog|carross/i],
+];
+
+const RODIZIO: MotionKind[] = ["busca", "pino", "estrelas", "velocimetro", "grafico", "check", "notificacao", "ia"];
+
+/**
+ * Escolhe o elemento de cada lâmina: pela pista no texto, depois pela escolha da IA, sem repetir o
+ * da lâmina anterior e sem usar o mesmo mais de 2 vezes no post.
+ */
+export function escolherMovimentos(laminas: { texto: string; ia?: string; label?: string }[]): Motion[] {
+  const usados: Record<string, number> = {};
+  const saida: Motion[] = [];
+  laminas.forEach((l, i) => {
+    const anterior = saida[i - 1]?.kind;
+    const livre = (k: MotionKind) => k !== anterior && (usados[k] ?? 0) < 2;
+    const candidatos: MotionKind[] = [
+      ...PISTAS.filter(([, re]) => re.test(l.texto)).map(([k]) => k),
+      ...(l.ia && ehMotion(l.ia) ? [l.ia] : []),
+      ...RODIZIO.slice(i % RODIZIO.length),
+      ...RODIZIO,
+    ];
+    const kind = candidatos.find(livre) ?? RODIZIO[i % RODIZIO.length];
+    usados[kind] = (usados[kind] ?? 0) + 1;
+    // o texto da IA só vale se ela escolheu este mesmo elemento
+    const label = l.ia === kind && l.label?.trim() ? l.label.trim() : PADRAO[kind];
+    saida.push({ kind, label });
+  });
+  return saida;
 }
 
 export function ehMotion(kind: string | undefined): kind is MotionKind {

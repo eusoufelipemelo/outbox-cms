@@ -7,7 +7,7 @@ import { pick } from "@/lib/settings-store";
 import { loadSettings } from "@/lib/settings";
 import { sendMediaGroup, sendMessage, telegramEnabled } from "@/lib/automation/telegram";
 import { publishIgPost, upload, uploadVideo } from "@/lib/instagram/compose";
-import { ehMotion, laminaEmMovimento, LUGAR_CAPA, LUGAR_TWEET, lugarEditorial, MOTIONS } from "./motion";
+import { ehMotion, escolherMovimentos, laminaEmMovimento, LUGAR_CAPA, LUGAR_TWEET, lugarEditorial, MOTIONS } from "./motion";
 import { igAccount } from "@/lib/instagram/oauth";
 import { latestAiNews, POLITICAL, type NewsItem } from "./news";
 import { programById, programFor, type Program } from "./programs";
@@ -429,11 +429,15 @@ export async function createShowPost(input: { program?: Program; status: "draft"
   }
   // Movimento (regra de 02/12/2026): cada lâmina, menos o fechamento, ganha um elemento animado.
   const drafts = isCapa ? [out.cover, ...slides.map(({ sl }) => sl)] : slides.map(({ sl }) => sl);
-  specs = specs.map((sp, i) => {
-    if (sp.kind === "closing" || (sp.kind === "tweet" && !sp.image)) return sp;
-    const d = drafts[i];
-    return d && ehMotion(d.motion) ? { ...sp, motion: { kind: d.motion, label: clean(d.motion_label ?? "", 34) } } : sp;
-  });
+  const comMovimento = specs.map((sp) => !(sp.kind === "closing" || (sp.kind === "tweet" && !sp.image)));
+  const escolhas = escolherMovimentos(
+    drafts.map((d, i) => ({
+      texto: i === 0 && isCapa ? `${headline} ${d?.text ?? ""}` : `${d?.title ?? ""} ${d?.text ?? ""} ${d?.bold ?? ""}`,
+      ia: d?.motion,
+      label: clean(d?.motion_label ?? "", 34),
+    })),
+  );
+  specs = specs.map((sp, i) => (comMovimento[i] && escolhas[i] ? { ...sp, motion: escolhas[i] } : sp));
   const buffers = await Promise.all(specs.map((sp) => renderSpec(sp, ctx.author)));
   const videos: (string | null)[] = new Array(specs.length).fill(null);
   const posters: Buffer[] = [...buffers];
