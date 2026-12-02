@@ -142,6 +142,12 @@ function selfCorrects(p: PostDraft): boolean {
   return SELF_FIX.test([p.headline, ...[p.cover, ...p.slides].flatMap((x) => [x.title, x.text, x.bold]), p.closing, p.caption].join(" "));
 }
 
+/** Regra do Felipe (02/12/2026): nunca dizer que o site não é necessário. */
+const SEM_SITE = /(n[aã]o\s+(precisa|precisam|é preciso|e preciso|depende)\s+(de\s+|ter\s+(um\s+)?)?site|sem\s+(precisar\s+de\s+|ter\s+(um\s+)?)?site|site\s+(é|e)\s+opcional|dispensa\s+(o\s+)?site|nem\s+precisa\s+de\s+site|com\s+ou\s+sem\s+site)/i;
+function negaSite(p: PostDraft): boolean {
+  return SEM_SITE.test([p.headline, ...[p.cover, ...p.slides].flatMap((x) => [x.title, x.text, x.bold]), p.closing, p.caption].join(" "));
+}
+
 function isPolitical(p: PostDraft): boolean {
   const all = [p.headline, p.cover.text, p.cover.bold, ...p.slides.flatMap((x) => [x.text, x.bold]), p.closing, p.caption, ...p.hashtags].join(" ");
   return POLITICAL.test(all);
@@ -187,6 +193,7 @@ async function writePost(program: Program, ctx: ShowContext, news: NewsItem[], u
       system: `Você escreve os carrosséis do Instagram de ${ctx.author.name} (@${ctx.author.handle}), dono da agência OutBox e criador do método Google Sem Mistério, que ensina IA, sites e Google (SEO e GEO) para donos de pequenas e médias empresas no Brasil.
 REGRA PRINCIPAL: POUCO TEXTO. O mercado enche os posts de texto; aqui é o contrário. Cada lâmina tem UMA ideia, dita em uma frase curta (no máximo 12 palavras) e um negrito de no máximo 6 palavras. Direto ao ponto, sem enrolação, fácil para qualquer pessoa entender. Se der para dizer com menos palavras, diga.
 Sem números, porcentagens ou estatísticas inventadas: só use números que estejam no briefing do quadro.
+REGRA ABSOLUTA DO NEGÓCIO: o SITE é essencial. A OutBox vende site, gestão de blog e Google Empresa. Nunca diga nem insinue que não precisa de site, que dá para aparecer no Google sem site, que o site é opcional ou que o Perfil da Empresa substitui o site. Quando falar de site, mostre que ele é indispensável para aparecer no Google e nas IAs.
 Formato tweet: cada lâmina é um parágrafo curto e direto, em primeira pessoa, como se o Felipe estivesse conversando, seguido de uma frase de impacto em negrito.
 Tom: brasileiro, próximo, confiante, sem jargão, sem exagero, sem emoji nas lâminas. Use "você".
 O perfil é como um programa de TV com vários quadros. O quadro de hoje é "${program.name}".
@@ -195,7 +202,7 @@ Escolha de notícia: prefira lançamentos, recursos novos, usos práticos e avan
 REGRA ABSOLUTA: nada político. Não cite governos, políticos, partidos, eleições, leis, regulação, tarifas, guerras ou disputas entre países, nem de passagem.${strict ? "\nATENÇÃO: a versão anterior saiu com assunto político e foi descartada. Escolha outra notícia e outro ângulo, 100% sobre tecnologia e negócios." : ""}
 Nunca se corrija no meio do texto ("pera, corrigindo", "quer dizer", "ops"): escreva o dado certo de primeira, exatamente como está na notícia.
 Pouco texto: quem rola o feed lê em 2 segundos. Uma ideia por lâmina. Nada de parágrafo.
-Nada de repetição: a capa só fisga; a primeira lâmina de conteúdo já entrega a informação; cada lâmina avança a história; o negrito nunca repete o texto da própria lâmina.${repeat ? "\nATENÇÃO: a versão anterior foi descartada (repetiu informação entre lâminas ou se corrigiu no meio do texto)." : ""}
+Nada de repetição: a capa só fisga; a primeira lâmina de conteúdo já entrega a informação; cada lâmina avança a história; o negrito nunca repete o texto da própria lâmina.${repeat ? "\nATENÇÃO: a versão anterior foi descartada (repetiu informação entre lâminas, se corrigiu no meio do texto, faltou lâmina ou disse que o site não é necessário)." : ""}
 Sem markdown: nada de asteriscos, títulos ou rótulos. O negrito é o campo "bold", separado.
 Português do Brasil correto.`,
       user: `Quadro de hoje: ${program.name}
@@ -309,9 +316,14 @@ export async function createShowPost(input: { program?: Program; status: "draft"
   // regra fixa: nada político. Se o texto sair político, reescreve; se insistir, troca por um quadro sem notícia.
   let out = await writePost(program, ctx, news, used, false);
   if (isPolitical(out)) out = await writePost(program, ctx, news, used, true);
-  else if (repeats(out) || selfCorrects(out)) {
+  else if (repeats(out) || selfCorrects(out) || negaSite(out)) {
     const again = await writePost(program, ctx, news, used, false, true);
-    if (!isPolitical(again) && !repeats(again) && !selfCorrects(again)) out = again;
+    if (!isPolitical(again) && !repeats(again) && !selfCorrects(again) && !negaSite(again)) out = again;
+  }
+  if (negaSite(out)) {
+    const terceira = await writePost(program, ctx, news, used, false, true);
+    if (negaSite(terceira)) throw new Error("O texto insistiu em dizer que o site não é necessário; nada foi publicado.");
+    out = terceira;
   }
   if (isPolitical(out)) {
     if (!program.news) throw new Error("O texto saiu com assunto político duas vezes; nada foi publicado.");

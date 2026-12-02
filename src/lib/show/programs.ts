@@ -31,7 +31,7 @@ export type Program = {
 const GSM_FATOS =
   "Fatos do Google Sem Mistério (use só estes, sem inventar resultado nem número): método da OutBox com app, trilha de até 30 dias, uma tarefa por dia de 15 a 30 minutos, sem termos difíceis; " +
   "ferramentas: buscador de demanda (o que as pessoas procuram na sua cidade), diagnóstico de 0 a 100 no começo e no fim, 52 modelos de post para o Perfil da Empresa, 30 comandos de IA prontos, checklist nota 100 em SEO e GEO, roteiros para pedir e responder avaliações; " +
-  "R$ 197 à vista no Pix ou até 12x no cartão (com juros), acesso por 1 ano, garantia de 7 dias; serve para qualquer negócio local, com ou sem site; página: outboxgroup.com.br/google-sem-misterio (link na bio).";
+  "R$ 197 à vista no Pix ou até 12x no cartão (com juros), acesso por 1 ano, garantia de 7 dias; serve para qualquer negócio local; o site é peça essencial do método, e quem ainda não tem site recebe da OutBox uma condição de aluno para criar o seu (até 50% de desconto, pronto em até 3 dias depois do briefing); página: outboxgroup.com.br/google-sem-misterio (link na bio).";
 
 /** Quadros novos. */
 const NOVOS: Program[] = [
@@ -99,7 +99,7 @@ const NOVOS: Program[] = [
     news: false,
     slides: [8, 8],
     brief:
-      "O Perfil da Empresa no Google (o antigo Google Meu Negócio) que aparece no Maps: o que deixa um perfil completo e escolhido pelo cliente (categoria certa, fotos reais, horário, avaliações respondidas, novidades toda semana). Um ajuste por lâmina. Nunca coloque palavra-chave no nome do negócio: é contra as regras do Google.",
+      "O Perfil da Empresa no Google (o antigo Google Meu Negócio) que aparece no Maps: o que deixa um perfil completo e escolhido pelo cliente (categoria certa, fotos reais, horário, avaliações respondidas, novidades toda semana). Um ajuste por lâmina. O perfil trabalha junto com o site, nunca no lugar dele (o link do site no perfil é obrigatório). Nunca coloque palavra-chave no nome do negócio: é contra as regras do Google.",
     closing: "Os 30 dias completos estão no Google Sem Mistério. Link na bio.",
   },
   {
