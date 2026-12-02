@@ -70,7 +70,7 @@ const slideSchema = z.object({
 });
 
 const postSchema = z.object({
-  cover: slideSchema.describe("Capa: só o gancho que faz parar de rolar (curiosidade ou benefício), sem contar a notícia inteira. O negrito chama para arrastar."),
+  cover: slideSchema.describe("Capa: só o gancho que faz parar de rolar (curiosidade ou benefício), em uma frase que faz sentido sozinha (nunca responde a uma pergunta que não foi feita). O negrito chama para arrastar."),
   slides: z.array(slideSchema).describe("Lâminas de conteúdo, em ordem. Cada uma traz uma informação nova; nenhuma repete a capa ou outra lâmina."),
   closing: z.string().describe("Frase final da última lâmina (sem imagem), até 110 caracteres, sem rótulo e sem asteriscos."),
   caption: z.string().describe("Legenda em português do Brasil, curta e direta: 2 ou 3 parágrafos curtos (250 a 600 caracteres), com a ideia principal, uma pergunta e um convite para comentar. Sem hashtags e sem a palavra Fonte (o sistema coloca)."),
@@ -116,11 +116,11 @@ function meaningful(t: string | null | undefined): boolean {
 }
 
 function slideText(s: { text: string; bold: string }, program: string): { text: string; bold: string } {
-  let bold = clean(s.bold, 60, program);
-  let text = clean(s.text, 120, program);
-  // o negrito às vezes vem repetido (ou só reescrito) dentro do texto
-  if (bold && text.includes(bold)) text = text.replace(bold, "").replace(/\s+/g, " ").trim();
-  if (bold && text && overlap(text, bold) >= 0.6) bold = "";
+  // Pouco texto (regra de 02/12/2026): no máximo uma frase curta e um negrito curto.
+  let bold = clean(s.bold, 50, program);
+  let text = clean(s.text, 92, program);
+  // o negrito às vezes vem repetido (ou só reescrito) dentro do texto: tira o negrito, nunca um pedaço do texto
+  if (bold && (text.includes(bold) || overlap(text, bold) >= 0.6)) bold = "";
   if (!text) return { text: bold, bold: "" };
   return { text, bold };
 }
