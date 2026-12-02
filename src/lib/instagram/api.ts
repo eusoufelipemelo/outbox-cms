@@ -61,20 +61,37 @@ export async function publishImage(acc: IgAccount, imageUrl: string, caption: st
 export async function publishCarousel(acc: IgAccount, items: (string | { url: string; video?: string | null })[], caption: string) {
   const list = items.slice(0, 10).map((it) => (typeof it === "string" ? { url: it, video: null } : { url: it.url, video: it.video ?? null }));
   if (list.length < 2 && !list[0]?.video) return publishImage(acc, list[0].url, caption);
+  // cria todos os itens primeiro (o Instagram processa os vídeos em paralelo)...
   const children: string[] = [];
   for (const it of list) {
-    if (it.video) {
-      const c = await call<{ id: string }>(acc, `${acc.igUserId}/media`, { media_type: "VIDEO", video_url: it.video, is_carousel_item: "true" });
-      await waitReady(acc, c.id, 60); // vídeo demora mais para processar (até ~3 min)
-      children.push(c.id);
-    } else {
-      const c = await call<{ id: string }>(acc, `${acc.igUserId}/media`, { image_url: it.url, is_carousel_item: "true" });
-      await waitReady(acc, c.id);
-      children.push(c.id);
-    }
+    const c = it.video
+      ? await call<{ id: string }>(acc, `${acc.igUserId}/media`, { media_type: "VIDEO", video_url: it.video, is_carousel_item: "true" })
+      : await call<{ id: string }>(acc, `${acc.igUserId}/media`, { image_url: it.url, is_carousel_item: "true" });
+    children.push(c.id);
   }
+  // ...e só depois confere o estado de todos, com calma: consultar a cada 3 s estoura o limite da API
+  // (aconteceu em 02/12/2026 com 9 vídeos: "Limite de publicações atingido").
+  await waitAllReady(acc, children, list.some((it) => it.video));
   const parent = await call<{ id: string }>(acc, `${acc.igUserId}/media`, { media_type: "CAROUSEL", children: children.join(","), caption });
   return publish(acc, parent.id);
+}
+
+/** Espera vários contêineres ficarem prontos, consultando só os pendentes, a cada 15 s (imagens: 4 s). */
+async function waitAllReady(acc: IgAccount, ids: string[], hasVideo: boolean): Promise<void> {
+  const pending = new Set(ids);
+  const interval = hasVideo ? 15_000 : 4_000;
+  const deadline = Date.now() + (hasVideo ? 8 * 60_000 : 90_000);
+  if (hasVideo) await sleep(10_000);
+  while (pending.size) {
+    for (const id of [...pending]) {
+      const r = await call<{ status_code?: string }>(acc, id, { fields: "status_code" }, "GET");
+      if (!r.status_code || r.status_code === "FINISHED" || r.status_code === "PUBLISHED") pending.delete(id);
+      else if (r.status_code === "ERROR" || r.status_code === "EXPIRED") throw new IgError("O Instagram recusou uma das mídias (imagem: JPEG até 8 MB; vídeo: MP4 H.264).", 422);
+    }
+    if (!pending.size) return;
+    if (Date.now() > deadline) throw new IgError("O Instagram demorou demais para processar os vídeos. Tente de novo mais tarde.", 504);
+    await sleep(interval);
+  }
 }
 
 /** Story de imagem (a API não põe figurinhas, links nem música). */
