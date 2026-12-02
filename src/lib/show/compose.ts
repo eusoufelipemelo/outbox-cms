@@ -63,18 +63,18 @@ export async function showContext(): Promise<ShowContext> {
 }
 
 const slideSchema = z.object({
-  title: z.string().describe("Título curto da lâmina, 2 a 5 palavras, no máximo 32 caracteres (conte). Ex.: 'O que já foi provado?'. Sem ponto final."),
-  text: z.string().describe("Texto da lâmina: 1 ou 2 frases curtas, 60 a 130 caracteres, sem rótulo no começo (nada de 'O caso:', 'Fechamento:', nome do quadro), sem markdown, sem asteriscos."),
-  bold: z.string().describe("Uma frase de impacto, 20 a 70 caracteres, com ideia NOVA: não repete nem resume o texto da mesma lâmina. Sem asteriscos."),
-  image_prompt: z.string().describe("Cena da imagem de apoio em inglês, 1 frase concreta e visual. Nunca cite nomes de pessoas (nem o do autor), marcas, empresas ou produtos; objetos genéricos e sem logotipo; nada escrito."),
+  title: z.string().describe("Título curto da lâmina, 2 a 4 palavras, no máximo 26 caracteres (conte). Ex.: 'Foto real vende'. Sem ponto final."),
+  text: z.string().describe("Texto da lâmina: UMA frase curta e direta, no máximo 12 palavras (até 80 caracteres). Sem rótulo no começo (nada de 'O caso:', 'Fechamento:', nome do quadro), sem markdown, sem asteriscos."),
+  bold: z.string().describe("Frase de impacto com no máximo 6 palavras (até 40 caracteres), com ideia NOVA: não repete nem resume o texto da mesma lâmina. Sem asteriscos."),
+  image_prompt: z.string().describe("Cena da imagem de apoio em inglês, 1 frase concreta e visual que combine com o tema da lâmina (ex.: a red map pin on a city street map, a magnifying glass over a shop window, a speedometer needle in the green, a smartphone on a shop counter). Nunca cite nomes de pessoas (nem o do autor), marcas, empresas ou produtos; objetos genéricos e sem logotipo; nada escrito."),
 });
 
 const postSchema = z.object({
   cover: slideSchema.describe("Capa: só o gancho que faz parar de rolar (curiosidade ou benefício), sem contar a notícia inteira. O negrito chama para arrastar."),
   slides: z.array(slideSchema).describe("Lâminas de conteúdo, em ordem. Cada uma traz uma informação nova; nenhuma repete a capa ou outra lâmina."),
   closing: z.string().describe("Frase final da última lâmina (sem imagem), até 110 caracteres, sem rótulo e sem asteriscos."),
-  caption: z.string().describe("Legenda em português do Brasil, 3 a 5 parágrafos curtos (500 a 1100 caracteres): contexto, o que muda na prática, uma pergunta para quem tem empresa e um convite para comentar. Sem hashtags e sem a palavra Fonte (o sistema coloca)."),
-  hashtags: z.array(z.string()).describe("6 a 12 hashtags sem #, em português, sobre IA e negócios."),
+  caption: z.string().describe("Legenda em português do Brasil, curta e direta: 2 ou 3 parágrafos curtos (250 a 600 caracteres), com a ideia principal, uma pergunta e um convite para comentar. Sem hashtags e sem a palavra Fonte (o sistema coloca)."),
+  hashtags: z.array(z.string()).describe("6 a 12 hashtags sem #, em português, sobre o tema do post (IA, sites, Google, SEO local, pequenas empresas)."),
   sources: z.array(z.string()).describe("Links das notícias usadas (exatamente como vieram na lista). Vazio se o programa não usa notícias."),
   headline: z.string().describe("Manchete da capa editorial: 5 a 10 palavras, no máximo 60 caracteres (conte), forte e curiosa, como chamada de TV. Uma frase só. Sem aspas, sem ponto final, sem emoji."),
   cover_image_prompt: z.string().describe("Objeto principal da foto da capa, em inglês, 3 a 8 palavras, concreto e fotografável, que simboliza o assunto (ex.: 'a smartphone glowing on a dark desk', 'a robotic hand holding a paper receipt'). Sem pessoas, sem telas com texto, sem nomes, marcas ou palavras escritas."),
@@ -116,8 +116,8 @@ function meaningful(t: string | null | undefined): boolean {
 }
 
 function slideText(s: { text: string; bold: string }, program: string): { text: string; bold: string } {
-  let bold = clean(s.bold, 110, program);
-  let text = clean(s.text, 230, program);
+  let bold = clean(s.bold, 60, program);
+  let text = clean(s.text, 120, program);
   // o negrito às vezes vem repetido (ou só reescrito) dentro do texto
   if (bold && text.includes(bold)) text = text.replace(bold, "").replace(/\s+/g, " ").trim();
   if (bold && text && overlap(text, bold) >= 0.6) bold = "";
@@ -184,7 +184,9 @@ async function writePost(program: Program, ctx: ShowContext, news: NewsItem[], u
   return generate(
     postSchema,
     {
-      system: `Você escreve os carrosséis do Instagram de ${ctx.author.name} (@${ctx.author.handle}), dono da agência OutBox, que ensina IA para donos de pequenas e médias empresas no Brasil.
+      system: `Você escreve os carrosséis do Instagram de ${ctx.author.name} (@${ctx.author.handle}), dono da agência OutBox e criador do método Google Sem Mistério, que ensina IA, sites e Google (SEO e GEO) para donos de pequenas e médias empresas no Brasil.
+REGRA PRINCIPAL: POUCO TEXTO. O mercado enche os posts de texto; aqui é o contrário. Cada lâmina tem UMA ideia, dita em uma frase curta (no máximo 12 palavras) e um negrito de no máximo 6 palavras. Direto ao ponto, sem enrolação, fácil para qualquer pessoa entender. Se der para dizer com menos palavras, diga.
+Sem números, porcentagens ou estatísticas inventadas: só use números que estejam no briefing do quadro.
 Formato tweet: cada lâmina é um parágrafo curto e direto, em primeira pessoa, como se o Felipe estivesse conversando, seguido de uma frase de impacto em negrito.
 Tom: brasileiro, próximo, confiante, sem jargão, sem exagero, sem emoji nas lâminas. Use "você".
 O perfil é como um programa de TV com vários quadros. O quadro de hoje é "${program.name}".
@@ -192,7 +194,7 @@ Regras de verdade: notícias, números, preços, datas e nomes só se estiverem 
 Escolha de notícia: prefira lançamentos, recursos novos, usos práticos e avanços que ajudam empresas e pessoas. Fuja de processos, escândalos, demissões e polêmicas.
 REGRA ABSOLUTA: nada político. Não cite governos, políticos, partidos, eleições, leis, regulação, tarifas, guerras ou disputas entre países, nem de passagem.${strict ? "\nATENÇÃO: a versão anterior saiu com assunto político e foi descartada. Escolha outra notícia e outro ângulo, 100% sobre tecnologia e negócios." : ""}
 Nunca se corrija no meio do texto ("pera, corrigindo", "quer dizer", "ops"): escreva o dado certo de primeira, exatamente como está na notícia.
-Pouco texto: quem rola o feed lê em 3 segundos. Uma ideia por lâmina, frases curtas.
+Pouco texto: quem rola o feed lê em 2 segundos. Uma ideia por lâmina. Nada de parágrafo.
 Nada de repetição: a capa só fisga; a primeira lâmina de conteúdo já entrega a informação; cada lâmina avança a história; o negrito nunca repete o texto da própria lâmina.${repeat ? "\nATENÇÃO: a versão anterior foi descartada (repetiu informação entre lâminas ou se corrigiu no meio do texto)." : ""}
 Sem markdown: nada de asteriscos, títulos ou rótulos. O negrito é o campo "bold", separado.
 Português do Brasil correto.`,
@@ -228,7 +230,7 @@ export async function bookPhoto(clientId: string, avoid: string[] = []): Promise
   return img ? { id: chosen.id, url: chosen.url, data: img } : null;
 }
 
-const CLOSING_CTA = "Quer minha ajuda para colocar IA no seu negócio? Link na bio.";
+const CLOSING_CTA = "Quer ajuda com IA, site ou Google? Link na bio.";
 
 /** A capa é sempre um objeto: pessoa gerada pela IA na capa parece o Felipe (ou um sósia de alguém). */
 const PERSON = /\b(man|men|woman|women|person|people|guy|girl|boy|face|faces|portrait|businessman|businesswoman|entrepreneur|worker|human|humans|someone|crowd|team|employee|owner|he|she|his|her)\b/i;
@@ -322,10 +324,24 @@ export async function createShowPost(input: { program?: Program; status: "draft"
   const isCapa = program.format === "capa";
   const look: "show" | "meme" = program.id === "meme" ? "meme" : "show";
   // nunca passa de 10 itens (limite da API do Instagram): capa + conteúdo + fechamento
-  const room = IG_CAROUSEL_MAX - 2;
-  const raw = isCapa ? out.slides.slice(0, room) : [out.cover, ...out.slides].slice(0, room);
-  // só entra lâmina com texto de verdade (nada de lâmina com um "?" solto)
-  const slides = raw.map((sl) => ({ sl, t: slideText(sl, program.name) })).filter(({ t }) => meaningful(t.text));
+  // Regra do Felipe: sempre 10 lâminas. Capa: capa + 8 + fechamento. Tweet: 9 + fechamento.
+  const room = isCapa ? IG_CAROUSEL_MAX - 2 : IG_CAROUSEL_MAX - 1;
+  const montar = (d: PostDraft) =>
+    (isCapa ? d.slides.slice(0, room) : [d.cover, ...d.slides].slice(0, room))
+      // só entra lâmina com texto de verdade (nada de lâmina com um "?" solto)
+      .map((sl) => ({ sl, t: slideText(sl, program.name) }))
+      .filter(({ t }) => meaningful(t.text));
+  let slides = montar(out);
+  if (slides.length < room) {
+    // faltou lâmina: escreve de novo uma vez para fechar as 10
+    const again = await writePost(program, ctx, news, used, false, true);
+    const s2 = montar(again);
+    if (s2.length > slides.length && !isPolitical(again)) {
+      out = again;
+      slides = s2;
+    }
+    if (slides.length < room) console.warn(`[programa] ${program.name}: saíram ${slides.length} lâminas de conteúdo (esperado ${room}).`);
+  }
   if (slides.length < 2) throw new Error("O texto do post saiu incompleto; nada foi publicado.");
   // no editorial metade das lâminas leva foto (as 3 primeiras, as pares e a última); no tweet, todas
   const wantsImage = (i: number) => !isCapa || i <= 2 || i % 2 === 0 || i === slides.length - 1;
