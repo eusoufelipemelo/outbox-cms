@@ -342,6 +342,16 @@ const PISTAS: [MotionKind, RegExp][] = [
 
 const RODIZIO: MotionKind[] = ["busca", "pino", "estrelas", "velocimetro", "grafico", "check", "notificacao", "ia"];
 
+/** O texto do elemento faz sentido? (a IA já mandou "Lâmina 5" no lugar da nota das estrelas) */
+function labelValido(kind: MotionKind, label: string | undefined): boolean {
+  const t = label?.trim() ?? "";
+  if (!t || t.length > 34) return false;
+  if (/l[âa]mina|slide|carrossel|\b\d+\s*\/\s*\d+\b/i.test(t)) return false;
+  if (kind === "estrelas") return /^[1-5][,.]\d$/.test(t);
+  if (kind === "velocimetro") return false;
+  return /\p{L}{2,}/u.test(t);
+}
+
 /**
  * Escolhe o elemento de cada lâmina: pela pista no texto, depois pela escolha da IA, sem repetir o
  * da lâmina anterior e sem usar o mesmo mais de 2 vezes no post.
@@ -361,7 +371,7 @@ export function escolherMovimentos(laminas: { texto: string; ia?: string; label?
     const kind = candidatos.find(livre) ?? RODIZIO[i % RODIZIO.length];
     usados[kind] = (usados[kind] ?? 0) + 1;
     // o texto da IA só vale se ela escolheu este mesmo elemento
-    const label = l.ia === kind && l.label?.trim() ? l.label.trim() : PADRAO[kind];
+    const label = l.ia === kind && labelValido(kind, l.label) ? l.label!.trim() : PADRAO[kind];
     saida.push({ kind, label });
   });
   return saida;
