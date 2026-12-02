@@ -399,7 +399,7 @@ export async function createShowPost(input: { program?: Program; status: "draft"
     const total = slides.length + 1;
     specs = [
       ...slides.map(({ sl, t }, i): SlideSpec => ({ kind: "tweet", text: t.text, bold: t.bold, image: images[i], prompt: sl.image_prompt, program: program.name, look, index: i + 1, total })),
-      { kind: "tweet", text: closingText, bold: `Segue @${ctx.author.handle} para não perder o próximo programa.`, image: null, program: program.name, look, index: total, total },
+      { kind: "tweet", text: closingText, bold: `Segue @${ctx.author.handle}`, image: null, program: program.name, look, index: total, total },
     ];
   }
   const buffers = await Promise.all(specs.map((sp) => renderSpec(sp, ctx.author)));

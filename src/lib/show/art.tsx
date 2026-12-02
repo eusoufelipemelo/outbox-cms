@@ -44,8 +44,9 @@ async function render(node: React.ReactElement): Promise<Buffer> {
 
 /** Corpo menor quando o texto é longo, para caber sem cortar (a imagem ocupa a metade de baixo). */
 function bodySize(chars: number, withImage: boolean): number {
-  if (!withImage) return chars > 220 ? 52 : chars > 150 ? 58 : 64;
-  return chars > 190 ? 44 : chars > 140 ? 49 : 54;
+  // Pouco texto (regra de 02/12/2026): frase curta ganha letra grande.
+  if (!withImage) return chars > 220 ? 52 : chars > 150 ? 58 : chars > 90 ? 66 : 74;
+  return chars > 190 ? 44 : chars > 140 ? 49 : chars > 100 ? 56 : chars > 70 ? 62 : 68;
 }
 
 function Header({ author, program }: { author: Author; program: string }) {
@@ -85,11 +86,14 @@ function Header({ author, program }: { author: Author; program: string }) {
 /** Uma lâmina: texto + negrito + imagem opcional. `index`/`total` viram o número no canto. */
 export function tweetSlide(author: Author, program: string, s: TweetSlide, index: number, total: number): Promise<Buffer> {
   const withImage = Boolean(s.image);
-  const size = Math.round(bodySize(s.text.length + (s.bold?.length ?? 0), withImage) * (s.scale ?? 1));
+  const chars = s.text.length + (s.bold?.length ?? 0);
+  const size = Math.round(bodySize(chars, withImage) * (s.scale ?? 1));
+  // texto curto fica no meio do espaço acima da foto (sem um vazio grande embaixo)
+  const centro = !withImage || chars <= 140;
   return render(
     <div style={{ width: W, height: H, display: "flex", flexDirection: "column", background: C.paper, fontFamily: "Archivo", padding: `${PAD}px ${PAD}px 0` }}>
       <Header author={author} program={program} />
-      <div style={{ display: "flex", flexDirection: "column", marginTop: 52, marginBottom: withImage ? 36 : 0, flexGrow: 1, flexShrink: 1, overflow: "hidden", justifyContent: withImage ? "flex-start" : "center", paddingBottom: withImage ? 0 : 120 }}>
+      <div style={{ display: "flex", flexDirection: "column", marginTop: 52, marginBottom: withImage ? 36 : 0, flexGrow: 1, flexShrink: 1, overflow: "hidden", justifyContent: centro ? "center" : "flex-start", paddingBottom: withImage ? 0 : 120 }}>
         <div style={{ display: "flex", fontSize: size, lineHeight: 1.3, fontWeight: 500, color: C.ink, letterSpacing: "-0.01em" }}>{s.text}</div>
         {s.bold ? (
           <div style={{ display: "flex", fontSize: size, lineHeight: 1.3, fontWeight: 700, color: C.ink, marginTop: Math.round(size * 0.7), letterSpacing: "-0.01em" }}>
