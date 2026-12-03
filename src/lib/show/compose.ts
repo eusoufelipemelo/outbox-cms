@@ -545,23 +545,64 @@ export async function prepareShow(now = new Date()): Promise<string | null> {
   }
 }
 
-/** Ciclo de 60 s: publica o post do programa quando chega o horário (se não foi cancelado). */
+/**
+ * Ciclo de 60 s: publica o post do programa quando chega o horário (se não foi cancelado).
+ *
+ * Se falhar, NÃO insiste: avisa no Telegram e tenta UMA única vez mais, com folga
+ * (limite da API: 70 min depois, quando a pausa de 1 h já passou; demora do Instagram: 20 min).
+ * Mídia recusada ou autorização vencida não tentam de novo: só avisam.
+ */
+const SEGUNDA = "1ª tentativa falhou: ";
+
 export async function publishDueShow(now = new Date()): Promise<number> {
   const { data } = await db()
     .from("ig_posts")
-    .select("id")
+    .select("id, error")
     .eq("source", "show")
     .eq("status", "awaiting")
     .not("scheduled_at", "is", null)
     .lte("scheduled_at", now.toISOString())
     .limit(2);
   let done = 0;
-  for (const row of (data ?? []) as { id: string }[]) {
+  for (const row of (data ?? []) as { id: string; error: string | null }[]) {
+    const segunda = (row.error ?? "").startsWith(SEGUNDA);
     const r = await publishIgPost(row.id);
-    console.log(`[programa] ${row.id}: ${r.ok ? "publicado" : r.message}`);
-    if (r.ok) done++;
+    console.log(`[programa] ${row.id}: ${r.ok ? "publicado" : r.message}${segunda ? " (2ª tentativa)" : ""}`);
+    if (r.ok) {
+      done++;
+      if (segunda) await avisarPrograma(`✅ O post do programa saiu na 2ª tentativa.${r.permalink ? `\n${r.permalink}` : ""}`);
+      continue;
+    }
+    const msg = r.message;
+    // falhas que voltam antes de chegar ao Instagram (ex.: conta desconectada) deixam o post "aguardando":
+    // marca como falhou para o ciclo de 60 s não pegar de novo
+    await db().from("ig_posts").update({ status: "failed", error: msg.slice(0, 500) }).eq("id", row.id).eq("status", "awaiting");
+    const semRepetir = /recusou|autoriza|conectou|já foi publicado|já está sendo/i.test(msg);
+    if (segunda || semRepetir) {
+      await avisarPrograma(`⚠️ O post do programa NÃO foi publicado.\n${msg}\n\nNada mais será tentado sozinho. Dá para publicar pelo "Publicar agora" no CMS quando quiser.`);
+      continue;
+    }
+    const espera = /limite|pausa/i.test(msg) ? 70 : 20;
+    const quando = new Date(Date.now() + espera * 60_000);
+    await db()
+      .from("ig_posts")
+      .update({ status: "awaiting", scheduled_at: quando.toISOString(), error: (SEGUNDA + msg).slice(0, 500) })
+      .eq("id", row.id)
+      .eq("status", "failed");
+    const hh = quando.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
+    await avisarPrograma(`⏳ O post do programa não saiu agora.\n${msg}\n\nVou tentar UMA única vez mais às ${hh}, sem insistir.`, row.id);
   }
   return done;
+}
+
+async function avisarPrograma(texto: string, postId?: string): Promise<void> {
+  try {
+    const ctx = await showContext().catch(() => null);
+    if (!ctx?.chatId || !telegramEnabled()) return;
+    await sendMessage(ctx.chatId, texto, postId ? [[{ text: "🚫 Não tentar de novo", callback_data: `showno:${postId}` }]] : undefined);
+  } catch (err) {
+    console.error("[programa] aviso no Telegram falhou:", err instanceof Error ? err.message : err);
+  }
 }
 
 /**
