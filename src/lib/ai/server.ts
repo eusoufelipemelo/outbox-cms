@@ -679,9 +679,10 @@ const handlers: Handlers = {
   async improve(input, signal) {
     const html = htmlForPrompt(input.html);
     if (!plainText(html)) throw new AiError("Selecione um texto para melhorar.", 400);
+    const client = await loadClient(input.clientId).catch(() => null);
     const out = await generate(
       htmlSchema,
-      improvePrompt({ html, instruction: input.instruction }),
+      improvePrompt({ html, instruction: input.instruction }, client),
       { maxTokens: clampInt(6_000 + html.length / 2, 6_000, 32_000), timeoutMs: 180_000, effort: "medium", task: "apoio" },
       signal,
     );

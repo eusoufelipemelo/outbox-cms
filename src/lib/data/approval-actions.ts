@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/supabase/admin";
 import { runAi, toAiError } from "@/lib/ai/server";
-import { sendForApproval } from "@/lib/approval/client-approval";
+import { clientOfPost, sendForApproval } from "@/lib/approval/client-approval";
 import { recordApproval } from "@/lib/approval/history";
 import type { ActionResult } from "@/lib/types";
 
@@ -30,9 +30,12 @@ export async function redoWithClientFeedback(postId: string): Promise<ActionResu
   if (!post) return { ok: false, error: "Artigo não encontrado." };
   if (!post.approval_feedback) return { ok: false, error: "O cliente ainda não escreveu o que quer mudar." };
   try {
+    // com os dados do cliente: o ajuste respeita a voz e o modelo de negócio dele (ex.: fábrica, não loja)
+    const clientId = (await clientOfPost(postId)) ?? undefined;
     const out = await runAi("improve", {
       html: post.content_html,
-      instruction: `Ajuste o artigo conforme o pedido do cliente, mantendo o que não foi mencionado, a estrutura de títulos, os links e o tom. Pedido do cliente: ${post.approval_feedback}`,
+      clientId,
+      instruction: `Ajuste o artigo conforme o pedido do cliente, mantendo o que não foi mencionado, a estrutura de títulos, os links e o tom. Aplique o mesmo critério do pedido a todos os trechos parecidos do texto, não só ao trecho citado. Pedido do cliente: ${post.approval_feedback}`,
     });
     const html = out.html;
     if (!html || html.length < 200) return { ok: false, error: "A IA devolveu um texto incompleto. Tente de novo." };

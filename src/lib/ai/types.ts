@@ -12,7 +12,7 @@ export interface AiInput {
   /** Artigo completo em HTML a partir do título (e esboço opcional). */
   draft: { title: string; outlineHtml?: string; keyword?: string; clientId?: string; words?: number };
   /** Reescreve um trecho/artigo seguindo uma instrução. */
-  improve: { html: string; instruction: string };
+  improve: { html: string; instruction: string; clientId?: string };
   /** Metadados de SEO a partir do conteúdo. */
   seo: { title: string; html: string; keyword?: string };
   /** Versão do artigo adaptada ao cliente dono do site (tom, cidade, palavras-chave). */

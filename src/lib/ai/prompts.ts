@@ -48,6 +48,7 @@ O que você nunca faz:
 - Inventar fatos: nenhum preço, valor, prazo exato, telefone, WhatsApp, endereço, estatística, porcentagem, pesquisa, estudo, lei, norma, prêmio, certificação, tempo de mercado, depoimento, citação ou nome de profissional que não tenha sido fornecido. Quando um número ajudaria, fale em termos gerais ("varia conforme o material e a medida", "em geral leva algumas semanas") e oriente o leitor a pedir avaliação ou orçamento.
 - Inventar fontes ou endereços: nenhum link, URL, nome de estudo ou "segundo especialistas" sem fonte fornecida.
 - Em áreas reguladas (saúde, advocacia, finanças), prometer resultado. Quando houver um bloco <regras_do_segmento>, ele vale acima de qualquer outra orientação de estilo.
+- Mudar o modelo de negócio do cliente. Quem fala no texto é a empresa exatamente como <cliente> a descreve (fábrica, loja, consultório, prestador de serviço, escritório...). Quando houver um bloco <modelo_de_negocio>, ele vale acima de qualquer outra orientação, inclusive do tema, da estrutura e da instrução.
 - Citar concorrentes ou outras empresas.
 
 Formato do HTML (quando pedido):
@@ -102,6 +103,36 @@ function placeOf(client: ClientContext | null): string | null {
   return `${client.city}${client.state ? `/${client.state}` : ""}`;
 }
 
+/**
+ * Fábrica que produz para outras empresas (B2B), como a Dr. Moveleiro: fábrica parceira de lojistas,
+ * marceneiros e arquitetos. O texto nunca pode tratar a empresa como loja que vende ao consumidor final
+ * (artigos recusados pelo cliente em 11/2026 e 12/2026 por isso).
+ */
+export function isFactory(client: Pick<ClientContext, "segment" | "about" | "audience" | "name"> | null): boolean {
+  if (!client) return false;
+  const txt = `${client.segment ?? ""} ${client.about ?? ""}`.toLowerCase();
+  const factory = /\b(f[áa]brica|fabricante|ind[úu]stria|industrial)\b/.test(txt) && !/\b(somos|é) uma loja\b/.test(txt);
+  // só quando vende para profissionais/empresas: marcenaria com "fábrica própria" que atende famílias continua B2C
+  const b2b = /\b(lojist|marceneir|arquitet|projetist|revend|parceir|b2b|distribuidor|profissionais da [áa]rea)/.test(`${client.audience ?? ""} ${client.about ?? ""}`.toLowerCase());
+  return factory && b2b;
+}
+
+function businessModelBlock(client: ClientContext | null): string {
+  if (!client || !isFactory(client)) return "";
+  const who = client.audience?.trim() || "lojistas, marceneiros, arquitetos e outros profissionais que vendem para o cliente final";
+  const place = placeOf(client);
+  return `<modelo_de_negocio>
+${client.name} é FÁBRICA, não loja. Regra obrigatória em todo texto deste cliente:
+- Quem fala é a fábrica: "nossa fábrica", "nossa produção", "nosso time comercial", "fábrica parceira". Nunca "nossa loja", "showroom", "visite a loja", "loja de móveis" para se referir a ${client.name}.
+- O leitor é o público B2B da fábrica (${who}). Ele projeta e vende para o cliente final; o cliente final é "o seu cliente", nunca o leitor.
+- Não ofereça ao leitor projeto do ambiente da casa dele, visita técnica à casa dele nem orçamento de móveis para ele morar. Ofereça produção, prazo, padrão de acabamento, entrega e suporte para os projetos que ele vende.
+- Quando o tema falar de loja (rentabilizar a loja, vender mais, atender o cliente final), escreva como a fábrica que orienta o lojista parceiro, a partir do que a fábrica vê na produção. ${client.name} nunca é exemplo de loja nem "uma das lojas da região".
+- Use o vocabulário de quem produz: corte, usinagem, montagem em fábrica, conferência de projeto, padronização, capacidade produtiva, prazo de produção, logística e entrega.
+- Conclusão: convide o profissional a falar com o time comercial da fábrica para orçar a produção dos projetos dele (ex.: "se você busca uma fábrica com garantia de entrega para a sua loja, fale com o time comercial da ${client.name}"), sem pressão e sem inventar canais de contato.${place ? `
+- SEO local: ${place} é onde fica a fábrica e de onde sai a produção e a entrega${client.service_area ? " para a área de atendimento" : ""}; não é a cidade onde o leitor compra móveis.` : ""}
+</modelo_de_negocio>`;
+}
+
 function clientBlock(client: ClientContext | null): string {
   if (!client) return "";
   const expert = [client.expert_name, client.expert_credentials].filter(Boolean).join(", ");
@@ -121,7 +152,7 @@ function clientBlock(client: ClientContext | null): string {
     client.audience && `Público: ${client.audience}`,
     client.keywords?.length && `Palavras-chave prioritárias: ${client.keywords.join(", ")}`,
   ].filter(Boolean);
-  return `<cliente>\n${lines.join("\n")}\n</cliente>`;
+  return [`<cliente>\n${lines.join("\n")}\n</cliente>`, businessModelBlock(client)].filter(Boolean).join("\n\n");
 }
 
 function clientRules(client: ClientContext | null): string {
@@ -252,6 +283,9 @@ export function outlinePrompt(input: { title: string; keyword?: string }, client
 
 function ctaLine(client: ClientContext | null): string {
   const place = placeOf(client);
+  if (client && isFactory(client)) {
+    return `- Conclusão em um <h2> próprio: resuma a decisão principal para o profissional e feche convidando-o a falar com o time comercial da fábrica ${client.name}${place ? `, em ${client.city}` : ""}, para orçar a produção dos projetos dele (siga <modelo_de_negocio>), sem pressão e sem inventar canais de contato.`;
+  }
   return client
     ? `- Conclusão em um <h2> próprio: resuma a decisão principal e feche com um convite leve para falar com ${client.name}${place ? ` em ${client.city}` : ""} (ex.: pedir uma avaliação ou orçamento, se o segmento permitir), sem pressão e sem inventar canais de contato.`
     : "- Conclusão em um <h2> próprio: resuma a decisão principal e indique o próximo passo prático do leitor.";
@@ -376,10 +410,10 @@ ${Object.values(CONTENT_TYPE_GUIDE)
 
 // ---------------------------------------------------------------- improve
 
-export function improvePrompt(input: { html: string; instruction: string }): Prompt {
+export function improvePrompt(input: { html: string; instruction: string }, client: ClientContext | null = null): Prompt {
   return {
     system: BASE_SYSTEM,
-    user: `<artigo>\n${input.html}\n</artigo>
+    user: `${client ? `${clientBlock(client)}\n\n` : ""}<artigo>\n${input.html}\n</artigo>
 
 <instrucao>${input.instruction}</instrucao>
 
@@ -388,7 +422,7 @@ Reescreva o conteúdo de <artigo> seguindo a instrução.
 - Preserve todos os links: cada <a href> continua com o mesmo endereço (o texto do link pode mudar).
 - Mantenha a mesma hierarquia de títulos, a menos que a instrução peça para reestruturar.
 - Se o trecho for curto (um parágrafo ou uma lista), devolva só o trecho reescrito, no mesmo tipo de elemento.
-- Devolva só o HTML resultante, sem comentários.`,
+${client ? "- O texto é do cliente em <cliente>: mantenha a voz e o modelo de negócio dele (siga <modelo_de_negocio>, se houver), mesmo nos trechos que a instrução não citar.\n" : ""}- Devolva só o HTML resultante, sem comentários.`,
   };
 }
 
