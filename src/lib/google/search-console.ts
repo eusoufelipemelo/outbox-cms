@@ -46,6 +46,7 @@ export async function finishGscLogin(code: string): Promise<{ email: string | nu
   cache.token = null;
   cache.sites = null;
   cache.data.clear();
+  cache.totals?.clear();
   return { email };
 }
 
@@ -57,15 +58,17 @@ export async function gscDisconnect(): Promise<void> {
   cache.token = null;
   cache.sites = null;
   cache.data.clear();
+  cache.totals?.clear();
 }
 
 type Cache = {
   token: { value: string; exp: number } | null;
   sites: { at: number; value: GscProperty[] } | null;
   data: Map<string, { at: number; value: SearchData }>;
+  totals?: Map<string, { at: number; value: SearchTotals | null }>;
 };
 const g = globalThis as typeof globalThis & { __gsc?: Cache };
-const cache = (g.__gsc ??= { token: null, sites: null, data: new Map() });
+const cache: Cache = (g.__gsc ??= { token: null, sites: null, data: new Map() });
 
 async function accessToken(): Promise<string> {
   await loadSettings();
@@ -226,6 +229,51 @@ export async function clientSearchData(clientId: string): Promise<SearchData | n
     top: [...all].sort((a, b) => b.impressions - a.impressions).slice(0, 15),
   };
   cache.data.set(clientId, { at: Date.now(), value });
+  return value;
+}
+
+export type SearchTotals = {
+  property: string;
+  /** Vezes que o site apareceu numa busca do Google (28 dias). */
+  impressions: number;
+  clicks: number;
+  prevImpressions: number;
+  prevClicks: number;
+};
+
+async function totalRange(property: string, start: Date, end: Date): Promise<{ clicks: number; impressions: number }> {
+  const r = await call<{ rows?: { clicks: number; impressions: number }[] }>(`/sites/${encodeURIComponent(property)}/searchAnalytics/query`, {
+    method: "POST",
+    body: JSON.stringify({ startDate: iso(start), endDate: iso(end), dataState: "final" }),
+  });
+  const row = r.rows?.[0];
+  return { clicks: row?.clicks ?? 0, impressions: row?.impressions ?? 0 };
+}
+
+/** Totais do site do cliente no Google: últimos 28 dias contra os 28 anteriores (guardados 6 h). null = site fora do Search Console. */
+export async function clientSearchTotals(clientId: string): Promise<SearchTotals | null> {
+  if (!gscConnection().connected) return null;
+  const store = (cache.totals ??= new Map());
+  const hit = store.get(clientId);
+  if (hit && Date.now() - hit.at < 6 * 3600_000) return hit.value;
+
+  const { data: sites } = await db().from("sites").select("url, status").eq("client_id", clientId);
+  const props = await listProperties();
+  const property = ((sites ?? []) as { url: string; status: string }[])
+    .sort((a, b) => Number(b.status === "active") - Number(a.status === "active"))
+    .map((s) => propertyFor(s.url, props))
+    .find(Boolean);
+  if (!property) {
+    store.set(clientId, { at: Date.now(), value: null });
+    return null;
+  }
+  const end = new Date(Date.now() - 3 * 86_400_000);
+  const start = new Date(end.getTime() - 27 * 86_400_000);
+  const prevEnd = new Date(start.getTime() - 86_400_000);
+  const prevStart = new Date(prevEnd.getTime() - 27 * 86_400_000);
+  const [now, before] = await Promise.all([totalRange(property, start, end), totalRange(property, prevStart, prevEnd)]);
+  const value: SearchTotals = { property, impressions: now.impressions, clicks: now.clicks, prevImpressions: before.impressions, prevClicks: before.clicks };
+  store.set(clientId, { at: Date.now(), value });
   return value;
 }
 

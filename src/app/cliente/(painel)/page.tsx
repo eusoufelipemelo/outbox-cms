@@ -3,6 +3,8 @@ import { Lightbulb } from "lucide-react";
 import { requireClient } from "@/lib/client-auth";
 import { listPortalItems, listPortalTopics, summarize } from "@/lib/data/client-area";
 import { ArticleRow, DecisionCard } from "@/components/client-area/article-cards";
+import { PlacarSection } from "@/components/client-area/placar";
+import { getPlacar } from "@/lib/placar/data";
 
 function greeting(): string {
   const h = Number(new Intl.DateTimeFormat("pt-BR", { hour: "numeric", hour12: false, timeZone: "America/Sao_Paulo" }).format(new Date()));
@@ -15,7 +17,7 @@ function plural(n: number, one: string, many: string) {
 
 export default async function ClientHome() {
   const { account, company } = await requireClient();
-  const [items, topics] = await Promise.all([listPortalItems(company.id), listPortalTopics(company.id)]);
+  const [items, topics, placar] = await Promise.all([listPortalItems(company.id), listPortalTopics(company.id), getPlacar(company.id)]);
   const s = summarize(items);
   const awaiting = items.filter((i) => i.status === "awaiting");
   const changes = items.filter((i) => i.status === "changes");
@@ -64,6 +66,8 @@ export default async function ClientHome() {
           ) : null}
         </section>
       ) : null}
+
+      <PlacarSection placar={placar} />
 
       <div className="grid gap-10 lg:grid-cols-[1.4fr_1fr] lg:gap-12">
         <div className="space-y-10">

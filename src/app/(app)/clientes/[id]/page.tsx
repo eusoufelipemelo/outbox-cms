@@ -14,7 +14,10 @@ import { UnitsPanel } from "@/components/clients/units-panel";
 import { DeleteClientPanel } from "@/components/clients/delete-client";
 import { CLIENT_STATUS, PLATFORM } from "@/components/clients/options";
 import type { Client } from "@/lib/types";
-import { formatDate, hostname } from "@/lib/utils";
+import { cleanDomain, formatDate, hostname } from "@/lib/utils";
+import { env } from "@/lib/env";
+import { getPlacar } from "@/lib/placar/data";
+import { PlacarTeamPanel } from "@/components/placar/team-panel";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -52,6 +55,11 @@ export default async function ClientPage({ params }: Props) {
     sites.map((s) => s.id),
     10,
   );
+  const placar = await getPlacar(client.id);
+  const snippets = sites.map((s) => ({
+    site: hostname(s.url),
+    code: `<script src="${env.appUrl}/placar.js" data-site="${cleanDomain(s.url)}" defer></script>`,
+  }));
   const status = CLIENT_STATUS[client.status];
   const contract = contractBadge(client);
 
@@ -79,6 +87,8 @@ export default async function ClientPage({ params }: Props) {
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start">
         <div className="min-w-0 space-y-6">
+          <PlacarTeamPanel clientId={client.id} placar={placar} snippets={snippets} />
+
           <Panel
             title="Sites"
             description="Destinos onde os artigos deste cliente vão ao ar."
