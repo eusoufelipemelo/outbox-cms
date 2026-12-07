@@ -65,12 +65,19 @@ export async function registerBefore(clientId: string, _prev: ActionResult | nul
   else manual.gbpRating = rating;
   if (Object.keys(fieldErrors).length) return { ok: false, error: "Confira os números do Perfil.", fieldErrors };
 
+  // Visitas e contatos só entram no antes quando o script já mediu o período
+  // inteiro. Com poucos dias de medição, um "0" faria o painel do cliente
+  // comparar com um antes que nunca foi medido.
+  const measuredDays = placar.firstSignalAt
+    ? (Date.now() - new Date(`${placar.firstSignalAt}T00:00:00-03:00`).getTime()) / 86_400_000
+    : 0;
+  const measured = measuredDays >= 27;
   const metrics: SnapshotMetrics = {
     reads: placar.reads.value,
-    visits: placar.visits.value,
-    visitsFromGoogle: placar.visits.fromGoogle.value,
-    contacts: placar.contacts.value,
-    contactsFromGoogle: placar.contacts.fromGoogle.value,
+    visits: measured ? placar.visits.value : null,
+    visitsFromGoogle: measured ? placar.visits.fromGoogle.value : null,
+    contacts: measured ? placar.contacts.value : null,
+    contactsFromGoogle: measured ? placar.contacts.fromGoogle.value : null,
     impressions: placar.search?.impressions ?? null,
     clicks: placar.search?.clicks ?? null,
     ...manual,

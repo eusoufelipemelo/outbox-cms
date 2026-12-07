@@ -64,7 +64,7 @@ export function PlacarTeamPanel({ clientId, placar, snippets }: { clientId: stri
 
         <div className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">
           <Stat label="Nota de presença" value={placar.score.value !== null ? `${placar.score.value}/100` : "—"} hint={placar.score.at ? `Diagnóstico de ${df.format(new Date(placar.score.at))}` : "Rode um diagnóstico ligado a este cliente"} />
-          <Stat label="Visitas do Google e IAs" value={fmt(placar.visits.fromGoogle.value)} hint={`de ${fmt(placar.visits.value)} visitas no total`} />
+          <Stat label="Visitas do Google e IAs" value={fmt(placar.visits.fromGoogle.value)} hint={`de ${fmt(placar.visits.value)} ${placar.visits.value === 1 ? "visita" : "visitas"} no total`} />
           <Stat
             label="Contatos pelo site"
             value={fmt(placar.contacts.value)}

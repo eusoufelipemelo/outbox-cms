@@ -47,10 +47,10 @@ export type Placar = {
 
 export type SnapshotMetrics = {
   reads?: number;
-  visits?: number;
-  visitsFromGoogle?: number;
-  contacts?: number;
-  contactsFromGoogle?: number;
+  visits?: number | null;
+  visitsFromGoogle?: number | null;
+  contacts?: number | null;
+  contactsFromGoogle?: number | null;
   impressions?: number | null;
   clicks?: number | null;
   /** Números do Perfil da Empresa anotados à mão (a API do Google ainda não liberou). */
