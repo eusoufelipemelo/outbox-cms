@@ -130,11 +130,11 @@ export function PlacarSection({ placar }: { placar: Placar }) {
           Placar de Presença no Google
         </h2>
         <p className="text-[13px] text-muted">
-          {before ? `Comparado com ${df.format(new Date(before.takenAt))}, quando a OutBox começou a medir` : `Últimos ${days} dias`}
+          {before ? `Comparado com ${df.format(new Date(before.takenAt))}, quando a OutBox começou a medir` : null}
         </p>
       </div>
 
-      <p className="display mt-4 max-w-[30ch] text-[26px] leading-[1.18] font-normal [text-wrap:balance] sm:text-[34px]">{sentence}</p>
+      <p className="display mt-4 max-w-[30ch] text-[23px] leading-[1.2] [text-wrap:balance] sm:text-[28px]">{sentence}</p>
 
       <ol className="mt-8">
         <Stage
@@ -143,7 +143,11 @@ export function PlacarSection({ placar }: { placar: Placar }) {
           value={score.value !== null ? score.value : "—"}
           unit={score.value !== null ? "/100" : undefined}
         >
-          <p className="mt-1 text-[14px] text-muted">O que já está certo no site, no Perfil da Empresa no Google e no conteúdo.</p>
+          <p className="mt-1 text-[14px] text-muted">
+            {score.value !== null
+              ? "O que já está certo no site, no Perfil da Empresa no Google e no conteúdo."
+              : "A OutBox calcula a nota na próxima análise do seu site e do seu Perfil no Google."}
+          </p>
           {score.value !== null ? <Bars before={before?.score ?? null} now={score.value} max={100} /> : null}
         </Stage>
 

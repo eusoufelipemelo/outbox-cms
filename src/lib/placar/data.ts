@@ -3,6 +3,7 @@ import { cache } from "react";
 import { db } from "@/lib/supabase/admin";
 import { addDays, todayKey } from "@/components/agenda/dates";
 import { clientSearchTotals } from "@/lib/google/search-console";
+import { cleanDomain } from "@/lib/utils";
 import { CONTACT_KINDS, FROM_GOOGLE, VISIT_SOURCES, type ContactKind, type Placar, type PresenceSnapshot, type VisitSource } from "./types";
 
 // Placar de Presença no Google de um cliente: nota, leituras, visitas, contatos e o "antes".
@@ -20,8 +21,9 @@ export const getPlacar = cache(async function getPlacar(clientId: string, days =
   const startTs = `${start}T00:00:00-03:00`;
   const prevTs = `${prevStart}T00:00:00-03:00`;
 
-  const { data: siteRows } = await db().from("sites").select("id").eq("client_id", clientId);
-  const siteIds = ((siteRows ?? []) as { id: string }[]).map((s) => s.id);
+  const { data: siteRows } = await db().from("sites").select("id, url").eq("client_id", clientId);
+  const siteIds = ((siteRows ?? []) as { id: string; url: string }[]).map((s) => s.id);
+  const domains = ((siteRows ?? []) as { id: string; url: string }[]).map((s) => cleanDomain(s.url)).filter(Boolean);
   const ids = siteIds.length ? siteIds : ["00000000-0000-0000-0000-000000000000"];
 
   const [viewsRes, visitsRes, contactsRes, firstRes, diagRes, beforeRes, clientRes, search] = await Promise.all([
@@ -93,7 +95,19 @@ export const getPlacar = cache(async function getPlacar(clientId: string, days =
     if (day > lastSignal) lastSignal = day;
   }
 
-  const diag = ((diagRes.data ?? []) as { id: string; scores: { overall: number | null } | null; finished_at: string | null }[])[0];
+  type DiagRow = { id: string; scores: { overall: number | null } | null; finished_at: string | null };
+  let diag = ((diagRes.data ?? []) as DiagRow[])[0];
+  // diagnóstico feito sem escolher o cliente: acha pelo endereço do site
+  if (!diag && domains.length) {
+    const { data } = await db()
+      .from("diagnostics")
+      .select("id, scores, finished_at")
+      .eq("status", "done")
+      .or(domains.map((d) => `url.ilike.%${d.replace(/[%,()]/g, "")}%`).join(","))
+      .order("finished_at", { ascending: false })
+      .limit(1);
+    diag = ((data ?? []) as DiagRow[])[0];
+  }
   const before = ((beforeRes.data ?? []) as SnapRow[])[0];
   const c = (clientRes.data ?? null) as { avg_ticket: number | null; margin_pct: number | null; close_rate: number | null } | null;
   const firstDay = ((firstRes.data ?? []) as { day: string }[])[0]?.day ?? null;
