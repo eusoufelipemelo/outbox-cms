@@ -4,7 +4,7 @@ import { checkSite, type SiteChecks } from "@/lib/diagnostics/site-checks";
 import { cleanDomain } from "@/lib/utils";
 import type { Niche } from "./config";
 import { NOT_COMPETITOR, fold, newCode, searchPlaces, toData, type Place } from "./garimpo";
-import { emptyBlogFinding, findingsFor, noProfileFinding, scorePlace, sortFindings, type Competitor, type PlaceData } from "./score";
+import { emptyBlogFinding, findingsFor, noProfileFinding, rankFinding, scorePlace, sortFindings, type Competitor, type PlaceData } from "./score";
 
 // Raio-X avulso: a equipe gera o Raio-X de uma empresa escolhida a dedo (um cliente antigo, uma indicação),
 // fora do garimpo diário. Usa a mesma busca gratuita do Google Maps (1 ou 2 buscas, que contam no limite do mês).
@@ -35,15 +35,18 @@ function findIndex(places: Place[], name: string, domain: string, city: string):
   });
 }
 
-/** Site do CMS com o blog ligado e nenhum artigo publicado. */
-async function blogIsEmpty(domain: string): Promise<boolean> {
-  if (!domain) return false;
+/** Site ligado ao CMS (site feito pela OutBox) e se o blog dele ainda não tem nenhum artigo publicado. */
+async function cmsSite(domain: string): Promise<{ ours: boolean; emptyBlog: boolean }> {
+  if (!domain) return { ours: false, emptyBlog: false };
   const { data: sites } = await db().from("sites").select("id, url");
   const site = ((sites ?? []) as { id: string; url: string }[]).find((s) => cleanDomain(s.url) === domain);
-  if (!site) return false;
+  if (!site) return { ours: false, emptyBlog: false };
   const { count } = await db().from("post_sites").select("post_id", { count: "exact", head: true }).eq("site_id", site.id).eq("status", "published");
-  return (count ?? 0) === 0;
+  return { ours: true, emptyBlog: (count ?? 0) === 0 };
 }
+
+/** Pontos da nota que dependem de aparecer na busca: perfil completo e fora da lista não é presença boa. */
+const RANK_PENALTY = 35;
 
 export async function createRaioX(input: AvulsoInput): Promise<{ code: string; profile: boolean }> {
   const domain = input.website ? cleanDomain(input.website) : "";
@@ -78,7 +81,7 @@ export async function createRaioX(input: AvulsoInput): Promise<{ code: string; p
 
   const website = input.website ?? own?.websiteUri ?? null;
   const site: SiteChecks | null = website ? await checkSite(website).catch(() => null) : null;
-  const emptyBlog = await blogIsEmpty(website ? cleanDomain(website) : "");
+  const cms = await cmsSite(website ? cleanDomain(website) : "");
 
   let data: PlaceData;
   let competitors: Competitor[];
@@ -113,7 +116,14 @@ export async function createRaioX(input: AvulsoInput): Promise<{ code: string; p
     score = scorePlace(data, site);
     findings = [noProfileFinding(input.query), ...findingsFor(data, site, competitors).filter((f) => f.id === "site" || f.id === "site_weak")];
   }
-  if (emptyBlog) findings = [...findings, emptyBlogFinding(input.query)];
+  if (own && idx < 0) {
+    findings = [...findings, rankFinding(input.query, results[0]?.name ?? null)];
+    score = Math.max(0, score - RANK_PENALTY);
+  }
+  if (!own) findings = findings.map((f) => (f.id === "site" && f.ok ? { ...f, title: "Site com o básico em ordem", detail: "O site tem o básico em ordem." } : f));
+  // site feito pela OutBox: o Raio-X fala do que o plano resolve (perfil, artigos, posição), não do site que nós entregamos
+  if (cms.ours) findings = findings.filter((f) => f.id !== "site_weak");
+  if (cms.emptyBlog) findings = [...findings, emptyBlogFinding(input.query)];
   findings = sortFindings(findings);
 
   const row = {

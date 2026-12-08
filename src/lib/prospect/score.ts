@@ -17,7 +17,7 @@ export type PlaceData = {
 export type Competitor = { name: string; rating: number | null; reviews: number };
 
 export type Finding = {
-  id: "reviews" | "rating" | "site" | "site_weak" | "photos" | "hours" | "profile" | "blog";
+  id: "reviews" | "rating" | "site" | "site_weak" | "photos" | "hours" | "profile" | "blog" | "rank";
   ok: boolean;
   title: string;
   detail: string;
@@ -95,7 +95,7 @@ export function findingsFor(p: PlaceData, site: SiteChecks | null, competitors: 
         id: "site_weak",
         ok: false,
         title: "O site está pouco preparado para o Google",
-        detail: `Faltam itens básicos: ${q.failing.slice(0, 3).join(", ").toLowerCase()}.`,
+        detail: `Itens básicos ausentes ou fora do ideal: ${q.failing.slice(0, 3).join(", ").toLowerCase()}.`,
         short: `o site está sem itens básicos para o Google, como ${q.failing.slice(0, 2).join(" e ").toLowerCase()}`,
       });
     } else {
@@ -130,7 +130,7 @@ export function findingsFor(p: PlaceData, site: SiteChecks | null, competitors: 
 
 /** Ordem dos pontos: problemas primeiro, do que mais pesa para o que menos pesa. */
 export function sortFindings(list: Finding[]): Finding[] {
-  const weight: Record<Finding["id"], number> = { profile: 9, reviews: 5, site: 4, blog: 3, site_weak: 3, rating: 2, photos: 2, hours: 1 };
+  const weight: Record<Finding["id"], number> = { profile: 9, rank: 8, reviews: 5, site: 4, blog: 3, site_weak: 3, rating: 2, photos: 2, hours: 1 };
   return [...list].sort((a, b) => Number(a.ok) - Number(b.ok) || weight[b.id] - weight[a.id]);
 }
 
@@ -153,5 +153,16 @@ export function emptyBlogFinding(query: string): Finding {
     title: "O blog do site está sem artigos",
     detail: `O site já tem um blog pronto, mas nenhum artigo publicado. Cada artigo é uma página nova que o Google pode mostrar e que as IAs, como ChatGPT e Gemini, podem citar quando alguém pesquisa "${query}".`,
     short: "o blog do site está pronto, mas ainda sem nenhum artigo",
+  };
+}
+
+/** Empresa com perfil, mas fora dos primeiros resultados da busca. */
+export function rankFinding(query: string, leader: string | null): Finding {
+  return {
+    id: "rank",
+    ok: false,
+    title: "Fora dos primeiros resultados",
+    detail: `Na busca "${query}", vocês não aparecem entre as primeiras empresas.${leader ? ` Quem pesquisa vê antes ${shortName(leader)} e as outras da lista.` : ""} Quase ninguém rola a lista até o fim.`,
+    short: `na busca "${query}" vocês não aparecem entre as primeiras empresas`,
   };
 }

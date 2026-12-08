@@ -196,7 +196,13 @@ export default async function RaioX({ params, searchParams }: { params: Promise<
           <Gauge score={p.score} />
           <div>
             <h2 id="rx-score">Nota de presença no Google</h2>
-            <p>Calculada com o que o perfil mostra: avaliações, nota, fotos, horário, site e telefone.</p>
+            <p>
+              {noProfile
+                ? "Sem perfil no Google, a nota vem só do site."
+                : pos < 0
+                  ? "Calculada com o que o perfil mostra (avaliações, nota, fotos, horário, site e telefone) e com a posição na busca."
+                  : "Calculada com o que o perfil mostra: avaliações, nota, fotos, horário, site e telefone."}
+            </p>
           </div>
         </section>
 
