@@ -82,6 +82,20 @@ export async function POST(req: Request) {
         await requestChanges(runId);
         await answerCallback(q.id, "Certo!");
         if (chatId) await sendMessage(chatId, "Escreva aqui o que você quer mudar neste artigo. A equipe da OutBox recebe o recado e ajusta.");
+      } else if ((action === "pxr" || action === "pxs" || action === "pxo") && runId) {
+        // cartões da prospecção: respondeu, pular ou não contatar mais
+        const patch =
+          action === "pxr"
+            ? { status: "replied", replied_at: new Date().toISOString(), next_followup_at: null }
+            : action === "pxs"
+              ? { status: "skipped", next_followup_at: null }
+              : { status: "optout", next_followup_at: null };
+        const kind = action === "pxr" ? "respondeu" : action === "pxs" ? "pulado" : "saiu";
+        const { data: row } = await db().from("prospects").update(patch).eq("id", runId).select("name").maybeSingle();
+        if (row) await db().from("prospect_events").insert({ prospect_id: runId, kind });
+        const label = action === "pxr" ? "💬 Respondeu. Os retornos automáticos param aqui." : action === "pxs" ? "⏭ Pulado." : "🚫 Não entra mais na prospecção.";
+        await answerCallback(q.id, row ? label.replace(/^\S+ /, "") : "Empresa não encontrada.");
+        if (chatId && q.message && row) await editMessageText(chatId, q.message.message_id, `${label}\n<b>${(row as { name: string }).name.replace(/[<>&]/g, "")}</b>`);
       } else {
         await answerCallback(q.id, "Não entendi esse botão.");
       }

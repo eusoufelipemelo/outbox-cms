@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 
-// Rotas abertas: Content API pública, script de embed, agendador, retorno dos links de e-mail/Google, relatórios e prévias por token e o webhook do Telegram.
-const PUBLIC_PREFIXES = ["/manifest.webmanifest", "/api/v1", "/embed.js", "/placar.js", "/api/cron", "/api/health", "/auth/", "/relatorio", "/previa", "/api/telegram", "/api/instagram"];
+// Rotas abertas: Raio-X da prospecção, Content API pública, script de embed, agendador, retorno dos links de e-mail/Google, relatórios e prévias por token e o webhook do Telegram.
+const PUBLIC_PREFIXES = ["/manifest.webmanifest", "/api/v1", "/embed.js", "/placar.js", "/api/cron", "/api/health", "/auth/", "/relatorio", "/previa", "/raio-x", "/api/telegram", "/api/instagram"];
 // Telas de entrada: abrem sem login (o proxy só renova a sessão, nunca redireciona).
 // /redefinir-senha e /aguardando-aprovacao conferem a sessão na própria página.
 // /cliente é a área do cliente: cada página dela confere a conta e manda para /cliente/entrar.

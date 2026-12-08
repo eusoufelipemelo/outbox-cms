@@ -35,6 +35,7 @@ const TILE: Record<string, string> = {
   "/google-empresas/otimizacao": "#30b0c7",
   "/linkedin": "#0a66c2",
   "/diagnosticos": "#ff9500",
+  "/prospeccao": "#ff2d55",
   "/integracoes": "#8e8e93",
   "/area-do-cliente": "#34c759",
   "/equipe": "#007aff",

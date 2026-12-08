@@ -1,0 +1,196 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import localFont from "next/font/local";
+import { db } from "@/lib/supabase/admin";
+import type { Finding } from "@/lib/prospect/score";
+import { Actions, Optout } from "./actions";
+import "./raio-x.css";
+
+// Raio-X do Google de uma empresa da prospecção. Abre pelo celular a partir da mensagem do Felipe.
+// Só mostra o que o perfil público do Google mostra; nada de dado pessoal. Não entra no Google (noindex).
+
+const sans = localFont({ src: "../GoogleSans-latin.woff2", weight: "400 700", display: "swap", variable: "--rx-font" });
+
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Raio-X do Google | OutBox",
+  description: "Como a sua empresa aparece no Google, comparada com quem aparece na mesma busca.",
+  robots: { index: false, follow: false },
+};
+
+type Result = { id: string; name: string; rating: number | null; reviews: number };
+type Row = {
+  code: string;
+  place_id: string;
+  name: string;
+  query: string;
+  score: number;
+  findings: Finding[];
+  results: Result[];
+  rating: number | null;
+  reviews: number;
+  status: string;
+  created_at: string;
+};
+
+const OUTBOX_WHATSAPP = "5547996597775";
+
+const nota = (r: number | null) => (r == null ? null : r.toFixed(1).replace(".", ","));
+const dataBr = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric", timeZone: "America/Sao_Paulo" });
+
+function Stars({ rating }: { rating: number | null }) {
+  if (rating == null) return <span className="rx-muted">Sem nota</span>;
+  const full = Math.round(rating);
+  return (
+    <span className="rx-stars" aria-label={`Nota ${nota(rating)} de 5`}>
+      <span className="rx-rating">{nota(rating)}</span>
+      <span aria-hidden="true">
+        {"★★★★★".slice(0, full)}
+        <span className="rx-star-off">{"★★★★★".slice(full)}</span>
+      </span>
+    </span>
+  );
+}
+
+function Mark({ ok }: { ok: boolean }) {
+  return ok ? (
+    <svg className="rx-mark rx-mark-ok" viewBox="0 0 20 20" aria-hidden="true">
+      <circle cx="10" cy="10" r="9" />
+      <path d="M6 10.4l2.6 2.6L14.2 7.4" />
+    </svg>
+  ) : (
+    <svg className="rx-mark rx-mark-bad" viewBox="0 0 20 20" aria-hidden="true">
+      <circle cx="10" cy="10" r="9" />
+      <path d="M10 5.5v5.5M10 14.2v.3" />
+    </svg>
+  );
+}
+
+export default async function RaioX({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ equipe?: string }> }) {
+  const { code } = await params;
+  const { equipe } = await searchParams;
+  if (!/^[a-z0-9]{5,12}$/.test(code)) notFound();
+  const { data } = await db()
+    .from("prospects")
+    .select("code, place_id, name, query, score, findings, results, rating, reviews, status, created_at")
+    .eq("code", code)
+    .maybeSingle();
+  const p = data as Row | null;
+  if (!p) notFound();
+
+  // a lista da busca, com a empresa no lugar em que apareceu (ou no fim, se ficou além dos 8 primeiros)
+  const results = p.results ?? [];
+  const pos = results.findIndex((r) => r.id === p.place_id);
+  const list: (Result & { n: number; you: boolean })[] = results.slice(0, 5).map((r, i) => ({ ...r, n: i + 1, you: r.id === p.place_id }));
+  if (pos >= 5) list.push({ ...results[pos], n: pos + 1, you: true });
+  if (pos < 0) list.push({ id: p.place_id, name: p.name, rating: p.rating, reviews: p.reviews, n: 0, you: true });
+
+  const problems = p.findings.filter((f) => !f.ok);
+  const good = p.findings.filter((f) => f.ok);
+  const cta = `https://wa.me/${OUTBOX_WHATSAPP}?text=${encodeURIComponent(`Olá, Felipe! Vi o raio-x de ${p.name} no Google e quero entender como corrigir. (código ${p.code})`)}`;
+
+  return (
+    <div className={`rx ${sans.variable}`}>
+      <main className="rx-page">
+        <header className="rx-top">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/simbolo-laranja.svg" alt="" width={22} height={22} />
+          <p>Raio-X feito pela OutBox em {dataBr(p.created_at)}</p>
+        </header>
+
+        <h1 className="rx-title">Como {p.name} aparece no Google</h1>
+
+        <section className="rx-search" aria-label="Resultado da busca">
+          <div className="rx-box">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="10.5" cy="10.5" r="6.5" />
+              <path d="M15.5 15.5L20 20" />
+            </svg>
+            <span>{p.query}</span>
+          </div>
+          <ol className="rx-results">
+            {list.map((r, i) => (
+              <li key={`${r.id}-${i}`} className={r.you ? "rx-you" : undefined}>
+                {pos >= 5 && r.you ? <span className="rx-gap" aria-hidden="true" /> : null}
+                <span className="rx-n">{r.n ? `${r.n}º` : ""}</span>
+                <span className="rx-name">
+                  {r.name}
+                  {r.you ? <span className="rx-tag">Vocês</span> : null}
+                </span>
+                <span className="rx-meta">
+                  <Stars rating={r.rating} />
+                  <span className="rx-count">
+                    {r.reviews} {r.reviews === 1 ? "avaliação" : "avaliações"}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ol>
+          <p className="rx-note">
+            {pos >= 0
+              ? `Nesta busca, ${p.name} apareceu em ${pos + 1}º lugar. A ordem muda um pouco conforme quem pesquisa e de onde.`
+              : `${p.name} não apareceu entre os primeiros desta busca.`}
+          </p>
+        </section>
+
+        <section className="rx-score" aria-label="Nota de presença">
+          <p className="rx-score-line">
+            Nota de presença no Google: <strong>{p.score}</strong> de 100
+          </p>
+          <div className="rx-meter" role="img" aria-label={`${p.score} de 100`}>
+            <span style={{ width: `${Math.max(3, p.score)}%` }} />
+          </div>
+          <p className="rx-muted">Calculada com o que o perfil mostra: avaliações, nota, fotos, horário, site e telefone.</p>
+        </section>
+
+        {problems.length ? (
+          <section className="rx-list" aria-labelledby="rx-problems">
+            <h2 id="rx-problems">O que está segurando vocês</h2>
+            <ul>
+              {problems.map((f) => (
+                <li key={f.id}>
+                  <Mark ok={false} />
+                  <div>
+                    <h3>{f.title}</h3>
+                    <p>{f.detail}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
+        {good.length ? (
+          <section className="rx-list rx-list-good" aria-labelledby="rx-good">
+            <h2 id="rx-good">O que já está bom</h2>
+            <ul>
+              {good.map((f) => (
+                <li key={f.id}>
+                  <Mark ok />
+                  <div>
+                    <h3>{f.title}</h3>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
+        <section className="rx-cta" aria-labelledby="rx-cta">
+          <h2 id="rx-cta">Quer resolver isso?</h2>
+          <p>O Felipe, da OutBox, mostra pelo WhatsApp, em 10 minutos, o que corrigir primeiro. Sem compromisso.</p>
+          <Actions code={p.code} href={cta} track={!equipe} />
+        </section>
+
+        <footer className="rx-foot">
+          <p>
+            Como fizemos: buscamos “{p.query}” no Google em {dataBr(p.created_at)} e lemos o que o perfil público da empresa e o site dela mostram. Nenhum
+            dado pessoal foi usado.
+          </p>
+          <Optout code={p.code} done={p.status === "optout"} />
+        </footer>
+      </main>
+    </div>
+  );
+}

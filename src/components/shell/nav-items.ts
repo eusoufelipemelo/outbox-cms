@@ -13,6 +13,7 @@ import {
   Map as MapIcon,
   MonitorSmartphone,
   Plug,
+  Send,
   SlidersHorizontal,
   Store,
   UserCog,
@@ -64,6 +65,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Ferramentas",
     items: [
+      { href: "/prospeccao", label: "Prospecção", icon: Send, hint: "Empresas do dia, Raio-X e quem abriu ou respondeu", keywords: ["prospectar", "whatsapp", "raio-x", "leads", "contatos do dia", "fila"] },
       { href: "/diagnosticos", label: "Diagnóstico", icon: Gauge, hint: "Relatório de site, SEO e Google para clientes e prospects", keywords: ["relatorio", "pagespeed", "seo", "geo", "prospect", "analise"] },
       { href: "/integracoes", label: "Integrações", icon: Plug, hint: "Como ligar os sites ao CMS (API, WordPress, webhook)", keywords: ["api", "chave do site", "wordpress", "webhook"] },
     ],

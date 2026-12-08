@@ -3,7 +3,7 @@ import { env } from "@/lib/env";
 
 /** Conversa com a API do Telegram (bot criado no @BotFather). */
 
-export type TgButton = { text: string; callback_data: string };
+export type TgButton = { text: string; callback_data: string } | { text: string; url: string };
 
 export function telegramEnabled(): boolean {
   return Boolean(env.telegramBotToken);
