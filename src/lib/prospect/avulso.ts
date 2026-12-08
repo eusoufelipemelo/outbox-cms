@@ -19,13 +19,19 @@ export type AvulsoInput = {
   niche: Niche;
 };
 
-/** A empresa na lista da busca: pelo domínio do site ou pelo nome. */
-function findIndex(results: (PlaceData & { id: string })[], name: string, domain: string): number {
+/**
+ * A empresa na lista da busca: pelo domínio do site ou pelo nome. Pelo nome, só vale um negócio (cidade e bairro
+ * não têm status de empresa) com endereço na cidade informada e nome quase igual: "Boa Vista Brasília" não pode
+ * casar com a cidade de Boa Vista (RR) nem com uma padaria "Boa Vista" qualquer.
+ */
+function findIndex(places: Place[], name: string, domain: string, city: string): number {
   const want = fold(name);
-  return results.findIndex((r) => {
-    if (domain && r.website && cleanDomain(r.website) === domain) return true;
-    const got = fold(r.name);
-    return got.length >= 5 && (got.includes(want) || want.includes(got));
+  const cityKey = fold(city);
+  return places.findIndex((p) => {
+    if (domain && p.websiteUri && cleanDomain(p.websiteUri) === domain) return true;
+    if (!p.businessStatus || !fold(p.formattedAddress ?? "").includes(cityKey)) return false;
+    const got = fold(p.displayName?.text ?? "");
+    return got.length >= 5 && (got.includes(want) || (want.includes(got) && got.length >= want.length * 0.75));
   });
 }
 
@@ -51,7 +57,7 @@ export async function createRaioX(input: AvulsoInput): Promise<{ code: string; p
   });
   const results = places.map((p) => ({ id: p.id, ...toData(p) }));
 
-  let idx = findIndex(results, input.name, domain);
+  let idx = findIndex(places, input.name, domain, input.city);
   let own: Place | null = idx >= 0 ? places[idx] : null;
   // não apareceu na busca: procura pelo nome, para saber se tem perfil (e só ficou mais para trás)
   if (!own) {
@@ -65,11 +71,7 @@ export async function createRaioX(input: AvulsoInput): Promise<{ code: string; p
         found: byName.length,
         added: 0,
       });
-    const j = findIndex(
-      byName.map((p) => ({ id: p.id, ...toData(p) })),
-      input.name,
-      domain,
-    );
+    const j = findIndex(byName, input.name, domain, input.city);
     own = j >= 0 ? byName[j] : null;
     idx = own ? results.findIndex((r) => r.id === own!.id) : -1;
   }
