@@ -63,8 +63,8 @@ function host(u?: string | null): string {
   }
 }
 
-/** `strict`: só aceita o perfil cujo site bate com o domínio (usado quando o nome foi deduzido do título). */
-export async function findBusiness(input: { url: string; name?: string | null; city?: string | null; strict?: boolean }): Promise<BusinessResult> {
+/** Aceita o perfil cujo site bate com o domínio, ou o de mesmo nome na cidade informada. */
+export async function findBusiness(input: { url: string; name?: string | null; city?: string | null }): Promise<BusinessResult> {
   const key = env.googleApiKey;
   if (!key) return { found: false, error: "Configure GOOGLE_API_KEY (Places API) para analisar o Google Empresas.", checks: [] };
   const domain = host(input.url);
@@ -91,15 +91,25 @@ export async function findBusiness(input: { url: string; name?: string | null; c
   }
 
   const norm = (v?: string | null) => (v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
-  const wanted = norm(input.name);
+  // Nome igual por palavras inteiras: "Werte" não casa com "Wert Engenharia",
+  // mas "Zara Planejados" casa com "Zara Ambientes Planejados".
+  const STOP = new Set(["e", "de", "da", "do", "das", "dos", "the", "and"]);
+  const words = (v?: string | null) =>
+    (v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w && !STOP.has(w));
+  const wanted = words(input.name);
   const sameName = (p: Place) => {
-    const n = norm(p.displayName?.text);
-    return Boolean(wanted && n && (n.includes(wanted) || wanted.includes(n)));
+    const got = words(p.displayName?.text);
+    if (!wanted.length || !got.length) return false;
+    if (wanted.join("") === got.join("")) return true;
+    const has = (list: string[], all: string[]) => all.every((w) => list.includes(w));
+    return has(got, wanted) || has(wanted, got);
   };
-  const place =
-    places.find((p) => host(p.websiteUri) === domain) ??
-    places.find(sameName) ??
-    (input.name && !input.strict ? places[0] : undefined);
+  // Sem o site do cliente no perfil, o nome igual só vale na cidade informada:
+  // há homônimos em outras cidades (e o primeiro resultado da busca muitas
+  // vezes é outra empresa), o que distorcia a nota do diagnóstico.
+  const city = norm(input.city);
+  const sameCity = (p: Place) => !city || norm(p.formattedAddress).includes(city);
+  const place = places.find((p) => host(p.websiteUri) === domain) ?? places.find((p) => sameName(p) && sameCity(p));
   if (!place) return { found: false, query, checks: [] };
 
   const reviews = place.userRatingCount ?? 0;

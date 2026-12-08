@@ -53,8 +53,8 @@ export async function runDiagnostic(id: string): Promise<void> {
       business = await findBusiness({ url, name: row.business_name, city: row.city });
     } else {
       const guess = nameFromTitle(site.title);
-      business = guess ? await findBusiness({ url, name: guess, city: row.city, strict: true }) : { found: false, checks: [] };
-      if (!business.found && !business.error) business = await findBusiness({ url, city: row.city, strict: true });
+      business = guess ? await findBusiness({ url, name: guess, city: row.city }) : { found: false, checks: [] };
+      if (!business.found && !business.error) business = await findBusiness({ url, city: row.city });
     }
 
     // filiais: um perfil do Google Empresas por unidade
