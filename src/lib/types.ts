@@ -33,6 +33,8 @@ export interface Client {
   contact_name: string | null;
   email: string | null;
   phone: string | null;
+  /** WhatsApp do convite no fim de cada artigo (vazio = sem convite). */
+  whatsapp: string | null;
   segment: string | null;
   city: string | null;
   state: string | null;

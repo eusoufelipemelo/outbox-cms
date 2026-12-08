@@ -456,6 +456,22 @@ export function ClientForm({ client }: { client?: Client }) {
                 aria-invalid={invalid("phone")}
               />
             </Field>
+            <Field
+              label="WhatsApp dos artigos"
+              htmlFor="whatsapp"
+              error={err("whatsapp")}
+              hint="Só para clientes com contrato de gestão. Cada artigo termina com um convite para chamar neste número, com a mensagem “Li o artigo… no site”. Vazio = sem convite."
+            >
+              <Input
+                id="whatsapp"
+                name="whatsapp"
+                type="tel"
+                inputMode="tel"
+                defaultValue={client?.whatsapp ?? ""}
+                autoComplete="off"
+                aria-invalid={invalid("whatsapp")}
+              />
+            </Field>
           </div>
         </Panel>
 

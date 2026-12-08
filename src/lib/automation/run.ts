@@ -178,7 +178,8 @@ export async function runAutomation(a: AutomationRow, opts: { topicId?: string }
       idea = { title: topic.title, source: "cliente", notes: topic.notes };
     } else {
       const { ideas } = await runAi("ideas", { clientId: a.client_id, count: 3 });
-      idea = ideas[0];
+      // primeiro a pauta que vem do Search Console (busca quase na primeira página ou subindo): é a vitória mais rápida
+      idea = ideas.find((i) => i.search && i.search.kind !== "top") ?? ideas[0];
     }
     await db().from("automation_runs").update({ idea, step: "Escrevendo o artigo" }).eq("id", runId);
 

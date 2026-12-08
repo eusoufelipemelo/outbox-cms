@@ -57,6 +57,7 @@ export type ContentClient = Pick<
   | "city"
   | "state"
   | "phone"
+  | "whatsapp"
   | "opening_hours"
   | "social_links"
   | "expert_name"
@@ -67,7 +68,7 @@ export type ContentClient = Pick<
 
 /** Colunas de `clients` para o embed `client:clients(...)`. Nada de dados internos (documento, notas...). */
 export const CONTENT_CLIENT_COLUMNS =
-  "name, logo_url, brand_color, about, services, service_area, address, city, state, phone, opening_hours, social_links, expert_name, expert_credentials, expert_bio, units";
+  "name, logo_url, brand_color, about, services, service_area, address, city, state, phone, whatsapp, opening_hours, social_links, expert_name, expert_credentials, expert_bio, units";
 
 /** Dados do site necessários para montar URLs e metadados (sem segredos). */
 export interface ContentSite {
@@ -263,6 +264,7 @@ export function toContentClient(raw: unknown): ContentClient | null {
     city: s(c.city),
     state: s(c.state),
     phone: s(c.phone),
+    whatsapp: s(c.whatsapp),
     opening_hours: s(c.opening_hours),
     social_links: arr(c.social_links).map((v) => v.trim()).filter(isHttpUrl),
     expert_name: s(c.expert_name),
@@ -590,6 +592,23 @@ export function buildJsonLd(site: ContentSite, post: Omit<PublicPost, "json_ld">
   return compact({ "@context": "https://schema.org", "@graph": graph }) as Json;
 }
 
+const escAttr = (v: string) => v.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/**
+ * Convite de WhatsApp no fim do artigo, para quem tem o número em "WhatsApp dos artigos" (cadastro do cliente).
+ * A mensagem já diz qual artigo a pessoa leu, e o placar conta o clique como contato.
+ * Só usa p, strong, a e hr: passa pela limpeza de HTML dos sites (que tira classes e estilos).
+ */
+export function articleCta(client: ContentClient | null, title: string): string {
+  const digits = (client?.whatsapp ?? "").replace(/\D/g, "");
+  if (!client || digits.length < 10) return "";
+  const number = digits.length <= 11 ? `55${digits}` : digits;
+  const name = client.name.trim();
+  const text = `Olá! Li o artigo "${title}" no site e quero conversar.`;
+  const href = `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
+  return `<hr><p><strong>Ficou com alguma dúvida ou quer um orçamento?</strong> Fale com ${escAttr(name)} pelo WhatsApp. <a href="${escAttr(href)}" target="_blank" rel="noopener">Chamar no WhatsApp</a></p>`;
+}
+
 /** Artigo completo no formato público. `canonicalUrl` = URL do site canônico quando for outro destino. */
 export function toPublicPost(site: ContentSite, post: PostFields, ps: PostSiteFields, canonicalUrl: string | null): PublicPost {
   const summary = toSummary(site, post, ps);
@@ -597,7 +616,7 @@ export function toPublicPost(site: ContentSite, post: PostFields, ps: PostSiteFi
   const base: Omit<PublicPost, "json_ld"> = {
     ...summary,
     // já é limpo ao salvar; limpa de novo na saída porque o embed injeta este HTML no site do cliente
-    content_html: sanitizeArticleHtml(eff.content_html),
+    content_html: sanitizeArticleHtml(eff.content_html) + articleCta(site.client, summary.title),
     key_takeaways: eff.key_takeaways,
     faq: eff.faq,
     sources: eff.sources,
@@ -710,7 +729,7 @@ function publicFromSnapshot(site: ContentSite, snap: PostSnapshot, canonicalUrl:
   const base: Omit<PublicPost, "json_ld"> = {
     ...summary,
     // já foi limpo ao publicar; limpa de novo na saída porque o embed injeta este HTML no site do cliente
-    content_html: sanitizeArticleHtml(snap.content_html ?? ""),
+    content_html: sanitizeArticleHtml(snap.content_html ?? "") + articleCta(site.client, summary.title),
     key_takeaways: cleanTextList(snap.key_takeaways),
     faq: cleanFaq(snap.faq),
     sources: cleanSources(snap.sources),

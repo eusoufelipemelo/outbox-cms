@@ -351,3 +351,48 @@ export function withoutBrand(d: SearchData | null, name: string): SearchData | n
   };
   return { ...d, nearTop: d.nearTop.filter((q) => !isBrand(q)), rising: d.rising.filter((q) => !isBrand(q)), top: d.top.filter((q) => !isBrand(q)) };
 }
+
+export type PageSearch = {
+  page: string;
+  clicks: number;
+  impressions: number;
+  position: number;
+  /** Buscas que mais mostram esta página (até 5). */
+  queries: { query: string; impressions: number; clicks: number; position: number }[];
+};
+
+/** Páginas do site do cliente no Google (últimos 28 dias), com as buscas de cada uma. Sem cache: uso semanal. */
+export async function clientPageSearch(clientId: string): Promise<{ property: string; pages: PageSearch[] } | null> {
+  if (!gscConnection().connected) return null;
+  const { data: sites } = await db().from("sites").select("url, status").eq("client_id", clientId);
+  const props = await listProperties();
+  const property = ((sites ?? []) as { url: string; status: string }[])
+    .sort((a, b) => Number(b.status === "active") - Number(a.status === "active"))
+    .map((s) => propertyFor(s.url, props))
+    .find(Boolean);
+  if (!property) return null;
+  const end = new Date(Date.now() - 3 * 86_400_000);
+  const start = new Date(end.getTime() - 27 * 86_400_000);
+  const [byPage, byQuery] = await Promise.all([
+    call<{ rows?: { keys: string[]; clicks: number; impressions: number; position: number }[] }>(`/sites/${encodeURIComponent(property)}/searchAnalytics/query`, {
+      method: "POST",
+      body: JSON.stringify({ startDate: iso(start), endDate: iso(end), dimensions: ["page"], rowLimit: 500, dataState: "final" }),
+    }),
+    queryRange(property, start, end),
+  ]);
+  const queries = new Map<string, PageSearch["queries"]>();
+  for (const r of byQuery) {
+    const [query, page] = r.keys;
+    const list = queries.get(page) ?? [];
+    list.push({ query, impressions: r.impressions, clicks: r.clicks, position: Math.round(r.position * 10) / 10 });
+    queries.set(page, list);
+  }
+  const pages = (byPage.rows ?? []).map((r) => ({
+    page: r.keys[0],
+    clicks: r.clicks,
+    impressions: r.impressions,
+    position: Math.round(r.position * 10) / 10,
+    queries: (queries.get(r.keys[0]) ?? []).sort((a, b) => b.impressions - a.impressions).slice(0, 5),
+  }));
+  return { property, pages };
+}

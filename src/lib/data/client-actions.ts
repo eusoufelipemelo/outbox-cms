@@ -43,6 +43,9 @@ const clientSchema = z.object({
     error: "Informe um e-mail válido, como nome@empresa.com.br.",
   }),
   phone: text(40),
+  whatsapp: text(40).refine((v) => v === null || v.replace(/\D/g, "").length >= 10, {
+    error: "Informe o WhatsApp com DDD, por exemplo (54) 99925-4270.",
+  }),
   segment: text(80),
   city: text(80),
   state: z.union([z.enum(UFS), z.literal("")], { error: "Escolha uma UF da lista." }).transform((v) => (v === "" ? null : v)),
@@ -133,6 +136,7 @@ export async function saveClient(_prev: ActionResult<{ id: string }> | null, for
     contact_name: str("contact_name"),
     email: str("email"),
     phone: str("phone"),
+    whatsapp: str("whatsapp"),
     segment: str("segment"),
     city: str("city"),
     state: str("state"),

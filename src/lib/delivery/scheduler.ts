@@ -132,6 +132,13 @@ async function automationTick() {
     for (const r of await processAutomations()) {
       console.log(`[automação] ${r.automationId}: ${r.ok ? "ok" : "falhou"} — ${r.message}`);
     }
+    // títulos que não recebem clique: confere uma vez a cada 6 h (cada cliente é revisado no máximo 1 vez por semana)
+    const titleFlag = globalThis as typeof globalThis & { __titlesAt?: number };
+    if (!titleFlag.__titlesAt || Date.now() - titleFlag.__titlesAt > 6 * 3_600_000) {
+      titleFlag.__titlesAt = Date.now();
+      const { processTitleRefreshes } = await import("@/lib/automation/titles");
+      await processTitleRefreshes().catch((err) => console.error("[títulos]", err instanceof Error ? err.message : err));
+    }
     const { processIgAutomations } = await import("@/lib/instagram/independent");
     await processIgAutomations().catch((err) => console.error("[instagram] calendário:", err instanceof Error ? err.message : err));
     const { prepareShow } = await import("@/lib/show/compose");
