@@ -18,6 +18,7 @@ const STATUS: Record<RunItem["status"], { label: string; tone: "ok" | "warn" | "
   changes: { label: "Ajustes pedidos", tone: "danger" },
   failed: { label: "Falhou", tone: "danger" },
   manual: { label: "Rascunho", tone: "neutral" },
+  rejected: { label: "Recusado pelo cliente", tone: "danger" },
 };
 
 export function RunsList({ runs, appUrl }: { runs: RunItem[]; appUrl: string }) {
@@ -38,7 +39,7 @@ export function RunsList({ runs, appUrl }: { runs: RunItem[]; appUrl: string }) 
   return (
     <ul className="divide-y divide-line rounded-[var(--radius-panel)] border border-line bg-surface">
       {runs.map((r) => {
-        const s = STATUS[r.status];
+        const s = STATUS[r.status] ?? { label: r.status, tone: "neutral" as const };
         return (
           <li key={r.id} className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5">
             <div className="min-w-0 flex-1">

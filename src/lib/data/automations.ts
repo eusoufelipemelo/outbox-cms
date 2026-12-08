@@ -56,7 +56,7 @@ export type RunItem = {
   clientName: string;
   post_id: string | null;
   postTitle: string | null;
-  status: "running" | "awaiting" | "approved" | "published" | "changes" | "failed" | "manual";
+  status: "running" | "awaiting" | "approved" | "published" | "changes" | "failed" | "manual" | "rejected";
   step: string | null;
   error: string | null;
   feedback: string | null;
