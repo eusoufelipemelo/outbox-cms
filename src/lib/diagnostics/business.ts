@@ -80,7 +80,8 @@ export async function findBusiness(input: { url: string; name?: string | null; c
         "X-Goog-FieldMask":
           "places.displayName,places.formattedAddress,places.googleMapsUri,places.rating,places.userRatingCount,places.businessStatus,places.primaryTypeDisplayName,places.nationalPhoneNumber,places.regularOpeningHours,places.websiteUri,places.photos,places.reviews",
       },
-      body: JSON.stringify({ textQuery: query, languageCode: "pt-BR", regionCode: "BR", pageSize: 5 }),
+      // Perfis que atendem por região, sem endereço público, só vêm com esta opção.
+      body: JSON.stringify({ textQuery: query, languageCode: "pt-BR", regionCode: "BR", pageSize: 5, includePureServiceAreaBusinesses: true }),
       signal: AbortSignal.timeout(20_000),
     });
     const json = (await res.json()) as { places?: Place[]; error?: { message?: string } };
@@ -107,9 +108,20 @@ export async function findBusiness(input: { url: string; name?: string | null; c
   // Sem o site do cliente no perfil, o nome igual só vale na cidade informada:
   // há homônimos em outras cidades (e o primeiro resultado da busca muitas
   // vezes é outra empresa), o que distorcia a nota do diagnóstico.
+  // A cidade é comparada pelo trecho do endereço, não pelo texto inteiro:
+  // "R. Bento Gonçalves, 250 - São Paulo" não é Bento Gonçalves.
   const city = norm(input.city);
-  const sameCity = (p: Place) => !city || norm(p.formattedAddress).includes(city);
-  const place = places.find((p) => host(p.websiteUri) === domain) ?? places.find((p) => sameName(p) && sameCity(p));
+  const sameCity = (p: Place) =>
+    !city ||
+    (p.formattedAddress ?? "")
+      .split(/,| - /)
+      .some((part) => norm(part.replace(/^[\d\s-]+/, "")) === city);
+  // Perfil sem endereço (atende por região): só o nome idêntico vale.
+  const exactName = (p: Place) => !p.formattedAddress && words(p.displayName?.text).join("") === wanted.join("");
+  const place =
+    places.find((p) => host(p.websiteUri) === domain) ??
+    places.find((p) => sameName(p) && sameCity(p) && Boolean(p.formattedAddress)) ??
+    places.find(exactName);
   if (!place) return { found: false, query, checks: [] };
 
   const reviews = place.userRatingCount ?? 0;
