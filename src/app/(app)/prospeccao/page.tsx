@@ -104,7 +104,7 @@ export default async function ProspeccaoPage() {
     <>
       <PageHeader
         title="Prospecção"
-        description="Todo dia útil o CMS busca no Google Maps dentistas, médicos, nutricionistas e lojas de planejados da região da OutBox com o perfil fraco, monta o Raio-X de cada um e manda os cartões no seu Telegram, das 9h às 17h. Você só toca em Enviar no WhatsApp."
+        description="Todo dia útil o CMS busca no Google Maps dentistas, médicos, nutricionistas, lojas de planejados e experts (advogados, psicólogos, consultores e mentores) da região da OutBox com o perfil fraco, monta o Raio-X de cada um e manda os cartões no seu Telegram, das 9h às 17h. Você só toca em Enviar no WhatsApp."
       />
 
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">

@@ -1,12 +1,17 @@
 // Prospecção da OutBox: nichos, cidades e limites. Editar aqui muda a garimpagem inteira.
 
-export type Niche = "odontologia" | "medicos" | "nutricionistas" | "planejados";
+export type Niche = "odontologia" | "medicos" | "nutricionistas" | "planejados" | "advogados" | "psicologos" | "consultores" | "mentores";
 
 export const NICHES: Record<Niche, { query: string; plural: string; label: string }> = {
   odontologia: { query: "dentista", plural: "consultórios odontológicos", label: "Odontologia" },
   medicos: { query: "consultório médico", plural: "consultórios médicos", label: "Médicos" },
   nutricionistas: { query: "nutricionista", plural: "nutricionistas", label: "Nutricionistas" },
   planejados: { query: "móveis planejados", plural: "lojas de móveis planejados", label: "Móveis planejados" },
+  // "Experts": profissionais que vendem o próprio conhecimento
+  advogados: { query: "advogado", plural: "escritórios de advocacia", label: "Experts: advogados" },
+  psicologos: { query: "psicólogo", plural: "psicólogos", label: "Experts: psicólogos" },
+  consultores: { query: "consultoria empresarial", plural: "consultorias", label: "Experts: consultores" },
+  mentores: { query: "mentoria", plural: "mentores", label: "Experts: mentores" },
 };
 
 /** As cidades do Perfil da OutBox no Google (outbox-web/lib/regiao.ts), da sede para longe. A capital fica por último. */
@@ -37,14 +42,14 @@ export const CITIES = [
  * Uso gratuito do Google Maps: a busca com telefone, site e nota é cobrada como "Text Search Enterprise",
  * que tem 1.000 chamadas grátis por mês. As travas abaixo deixam a conta bem longe disso.
  */
-export const MAX_SEARCHES_PER_DAY = 6;
+export const MAX_SEARCHES_PER_DAY = 10;
 export const MAX_SEARCHES_PER_MONTH = 800;
 /** Mesma combinação de nicho e cidade só é buscada de novo depois deste intervalo. */
 export const SEARCH_AGAIN_DAYS = 45;
 
-/** Cartões por dia (primeiras mensagens + retornos): começa devagar no número principal da OutBox. */
+/** Cartões por dia (primeiras mensagens + retornos): 14 na primeira semana (decisão do Felipe), depois 20. */
 export function dailyTarget(today: string): number {
-  return today < "2026-12-15" ? 10 : 20;
+  return today < "2026-12-15" ? 14 : 20;
 }
 
 /** Janela dos cartões, no horário de Brasília (dias úteis). */
