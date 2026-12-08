@@ -53,6 +53,45 @@ function Stars({ rating }: { rating: number | null }) {
   );
 }
 
+// Símbolo do método (lupa com o aro nas quatro cores e um "certo" dentro), o mesmo do Google Sem Mistério.
+function Simbolo() {
+  return (
+    <svg className="rx-symbol" viewBox="0 0 64 64" aria-hidden="true">
+      <g fill="none" strokeWidth="7">
+        <circle cx="27" cy="27" r="18" stroke="#1a73e8" strokeDasharray="28.27 84.82" transform="rotate(-90 27 27)" />
+        <circle cx="27" cy="27" r="18" stroke="#d93025" strokeDasharray="28.27 84.82" strokeDashoffset="-28.27" transform="rotate(-90 27 27)" />
+        <circle cx="27" cy="27" r="18" stroke="#f9ab00" strokeDasharray="28.27 84.82" strokeDashoffset="-56.55" transform="rotate(-90 27 27)" />
+        <circle cx="27" cy="27" r="18" stroke="#188038" strokeDasharray="28.27 84.82" strokeDashoffset="-84.82" transform="rotate(-90 27 27)" />
+      </g>
+      <path d="M41.5 41.5 56 56" stroke="#202124" strokeWidth="8" strokeLinecap="round" />
+      <path d="m19 27.5 5.5 5.5L35.5 22" fill="none" stroke="#202124" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+// Nota em arco, como no diagnóstico do método: vermelho até 49, amarelo até 79, verde dali para cima.
+const ARC = Math.PI * 70;
+function Gauge({ score }: { score: number }) {
+  const tone = score < 50 ? "rx-low" : score < 80 ? "rx-mid" : "rx-high";
+  const filled = (Math.max(2, Math.min(100, score)) / 100) * ARC;
+  return (
+    <svg className="rx-gauge" viewBox="0 0 180 110" role="img" aria-label={`Nota ${score} de 100`}>
+      <path className="rx-gauge-track" d="M 20 95 A 70 70 0 0 1 160 95" />
+      <path
+        className={`rx-gauge-value ${tone}`}
+        d="M 20 95 A 70 70 0 0 1 160 95"
+        style={{ strokeDasharray: `${filled} ${ARC}`, ["--rx-arc" as string]: `${filled}` }}
+      />
+      <text className="rx-gauge-num" x="90" y="88" textAnchor="middle">
+        {score}
+      </text>
+      <text className="rx-gauge-of" x="90" y="106" textAnchor="middle">
+        de 100
+      </text>
+    </svg>
+  );
+}
+
 function Mark({ ok }: { ok: boolean }) {
   return ok ? (
     <svg className="rx-mark rx-mark-ok" viewBox="0 0 20 20" aria-hidden="true">
@@ -94,10 +133,19 @@ export default async function RaioX({ params, searchParams }: { params: Promise<
     <div className={`rx ${sans.variable}`}>
       <main className="rx-page">
         <header className="rx-top">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/simbolo-laranja.svg" alt="" width={22} height={22} />
-          <p>Raio-X feito pela OutBox em {dataBr(p.created_at)}</p>
+          <Simbolo />
+          <div>
+            <p className="rx-brand">Raio-X do Google</p>
+            <p className="rx-by">por Felipe Melo, da OutBox</p>
+          </div>
         </header>
+        <div className="rx-colors" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+          <i />
+        </div>
+        <p className="rx-date">Feito em {dataBr(p.created_at)}</p>
 
         <h1 className="rx-title">Como {p.name} aparece no Google</h1>
 
@@ -134,14 +182,12 @@ export default async function RaioX({ params, searchParams }: { params: Promise<
           </p>
         </section>
 
-        <section className="rx-score" aria-label="Nota de presença">
-          <p className="rx-score-line">
-            Nota de presença no Google: <strong>{p.score}</strong> de 100
-          </p>
-          <div className="rx-meter" role="img" aria-label={`${p.score} de 100`}>
-            <span style={{ width: `${Math.max(3, p.score)}%` }} />
+        <section className="rx-score" aria-labelledby="rx-score">
+          <Gauge score={p.score} />
+          <div>
+            <h2 id="rx-score">Nota de presença no Google</h2>
+            <p>Calculada com o que o perfil mostra: avaliações, nota, fotos, horário, site e telefone.</p>
           </div>
-          <p className="rx-muted">Calculada com o que o perfil mostra: avaliações, nota, fotos, horário, site e telefone.</p>
         </section>
 
         {problems.length ? (
@@ -178,6 +224,14 @@ export default async function RaioX({ params, searchParams }: { params: Promise<
         ) : null}
 
         <section className="rx-cta" aria-labelledby="rx-cta">
+          <div className="rx-who">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/raio-x/felipe.webp" alt="Felipe Melo" width={56} height={56} />
+            <p>
+              <strong>Felipe Melo</strong>
+              <span>OutBox, Santa Cruz do Rio Pardo (SP)</span>
+            </p>
+          </div>
           <h2 id="rx-cta">Quer resolver isso?</h2>
           <p>O Felipe, da OutBox, mostra pelo WhatsApp, em 10 minutos, o que corrigir primeiro. Sem compromisso.</p>
           <Actions code={p.code} href={cta} track={!equipe} />
@@ -188,6 +242,7 @@ export default async function RaioX({ params, searchParams }: { params: Promise<
             Como fizemos: buscamos “{p.query}” no Google em {dataBr(p.created_at)} e lemos o que o perfil público da empresa e o site dela mostram. Nenhum
             dado pessoal foi usado.
           </p>
+          <p>Análise independente, sem vínculo com o Google. Google é marca registrada da Google LLC.</p>
           <Optout code={p.code} done={p.status === "optout"} />
         </footer>
       </main>

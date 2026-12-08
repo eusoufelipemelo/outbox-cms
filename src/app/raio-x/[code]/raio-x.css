@@ -1,48 +1,113 @@
 /* Raio-X do Google: a página repete a busca que o cliente faz no Google e põe a empresa no meio dela.
-   Paleta: papel branco, tinta e cinza do Google, laranja OutBox só para "vocês" e para o botão. */
+   Identidade do método Google Sem Mistério: papel branco, tinta e cinza do Google, as quatro cores com
+   função (azul = ação e "vocês", vermelho = problema, amarelo = atenção, verde = bom) e o laranja
+   OutBox só na assinatura. */
 
 .rx {
   --rx-paper: #ffffff;
   --rx-ink: #202124;
   --rx-muted: #5f6368;
   --rx-line: #dadce0;
-  --rx-orange: #f15532;
-  --rx-orange-tint: #fef1ec;
-  --rx-cta: #d23f1c;
-  --rx-bad: #c5221f;
-  --rx-ok: #188038;
-  --rx-star: #f4a300;
+  --rx-soft: #f1f3f4;
+  --rx-blue: #1a73e8;
+  --rx-blue-hover: #1765cc;
+  --rx-blue-ink: #174ea6;
+  --rx-blue-tint: #e8f0fe;
+  --rx-red: #d93025;
+  --rx-red-soft: #fce8e6;
+  --rx-yellow: #f9ab00;
+  --rx-green: #188038;
+  --rx-green-soft: #e6f4ea;
+  --rx-outbox: #f15532;
+  --rx-star: #f9ab00;
+  --rx-shadow: 0 1px 6px rgba(32, 33, 36, 0.28);
   min-height: 100dvh;
   background: var(--rx-paper);
   color: var(--rx-ink);
-  font-family: var(--rx-font), system-ui, sans-serif;
+  font-family: var(--rx-font), Roboto, Arial, sans-serif;
   font-size: 16px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+}
+.rx *,
+.rx *::before,
+.rx *::after {
+  box-sizing: border-box;
 }
 
 .rx-page {
   max-width: 34rem;
   margin: 0 auto;
-  padding: 20px 20px 48px;
+  padding: 18px 20px 48px;
 }
 
+/* topo: símbolo do método, nome e a assinatura com o ponto laranja da OutBox */
 .rx-top {
   display: flex;
   align-items: center;
-  gap: 10px;
-  color: var(--rx-muted);
-  font-size: 14px;
+  gap: 12px;
 }
 .rx-top p {
   margin: 0;
+  line-height: 1.25;
+}
+.rx-symbol {
+  width: 38px;
+  height: 38px;
+  flex: none;
+}
+.rx-brand {
+  font-size: 18px;
+  font-weight: 500;
+}
+.rx-by {
+  font-size: 13px;
+  color: var(--rx-muted);
+}
+.rx-by::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--rx-outbox);
+  vertical-align: 1px;
+}
+.rx-colors {
+  display: flex;
+  gap: 4px;
+  margin: 18px 0 0;
+}
+.rx-colors i {
+  display: block;
+  width: 28px;
+  height: 4px;
+  border-radius: 999px;
+}
+.rx-colors i:nth-child(1) {
+  background: var(--rx-blue);
+}
+.rx-colors i:nth-child(2) {
+  background: var(--rx-red);
+}
+.rx-colors i:nth-child(3) {
+  background: var(--rx-yellow);
+}
+.rx-colors i:nth-child(4) {
+  background: var(--rx-green);
+}
+.rx-date {
+  margin: 10px 0 0;
+  font-size: 14px;
+  color: var(--rx-muted);
 }
 
 .rx-title {
-  margin: 28px 0 20px;
+  margin: 6px 0 22px;
   font-size: 30px;
-  line-height: 1.15;
-  font-weight: 700;
+  line-height: 1.18;
+  font-weight: 500;
   letter-spacing: -0.01em;
   text-wrap: balance;
 }
@@ -54,9 +119,9 @@
   gap: 12px;
   height: 52px;
   padding: 0 18px;
-  border: 1px solid var(--rx-line);
+  border: 1px solid transparent;
   border-radius: 26px;
-  box-shadow: 0 1px 6px rgba(32, 33, 36, 0.18);
+  box-shadow: var(--rx-shadow);
   font-size: 17px;
 }
 .rx-box svg {
@@ -120,13 +185,16 @@
 }
 
 .rx-results .rx-you {
-  background: var(--rx-orange-tint);
-  border-radius: 10px;
-  border-bottom-color: transparent;
-  box-shadow: inset 4px 0 0 var(--rx-orange);
-  padding-left: 12px;
-  grid-template-columns: 2rem 1fr;
   margin-top: 6px;
+  padding-left: 12px;
+  border-radius: 12px;
+  border-bottom-color: transparent;
+  background: var(--rx-blue-tint);
+  box-shadow: inset 4px 0 0 var(--rx-blue);
+}
+.rx-you .rx-n {
+  color: var(--rx-blue-ink);
+  font-weight: 500;
 }
 .rx-you .rx-name {
   color: var(--rx-ink);
@@ -134,9 +202,9 @@
 .rx-tag {
   display: inline-block;
   margin-left: 8px;
-  padding: 1px 8px;
+  padding: 1px 9px;
   border-radius: 999px;
-  background: var(--rx-orange);
+  background: var(--rx-blue);
   color: #fff;
   font-size: 12px;
   font-weight: 500;
@@ -163,48 +231,76 @@
   margin: 12px 0 0;
 }
 
+/* nota em arco */
 .rx-score {
-  margin-top: 36px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 32px;
+  padding: 18px 16px;
+  border: 1px solid var(--rx-line);
+  border-radius: 16px;
 }
-.rx-score-line {
-  margin: 0 0 10px;
+.rx-score h2 {
+  margin: 0;
   font-size: 19px;
+  font-weight: 500;
+  line-height: 1.25;
 }
-.rx-score-line strong {
-  font-size: 28px;
-  font-weight: 700;
+.rx-score p {
+  margin: 4px 0 0;
+  color: var(--rx-muted);
+  font-size: 14px;
 }
-.rx-meter {
-  height: 8px;
-  border-radius: 4px;
-  background: #f1f3f4;
-  overflow: hidden;
+.rx-gauge {
+  width: 132px;
+  height: 81px;
+  flex: none;
 }
-.rx-meter span {
-  display: block;
-  height: 100%;
-  border-radius: 4px;
-  background: var(--rx-orange);
-  transform-origin: left;
-  animation: rx-fill 900ms cubic-bezier(0.2, 0.8, 0.2, 1) 200ms both;
+.rx-gauge-track,
+.rx-gauge-value {
+  fill: none;
+  stroke-width: 14;
+  stroke-linecap: round;
 }
-@keyframes rx-fill {
+.rx-gauge-track {
+  stroke: var(--rx-soft);
+}
+.rx-gauge-value {
+  animation: rx-arc 1s cubic-bezier(0.2, 0.8, 0.2, 1) 250ms both;
+}
+.rx-low {
+  stroke: var(--rx-red);
+}
+.rx-mid {
+  stroke: var(--rx-yellow);
+}
+.rx-high {
+  stroke: var(--rx-green);
+}
+@keyframes rx-arc {
   from {
-    transform: scaleX(0);
+    stroke-dashoffset: var(--rx-arc);
   }
 }
-.rx-score .rx-muted {
-  margin: 10px 0 0;
+.rx-gauge-num {
+  font: 500 40px/1 var(--rx-font), Roboto, Arial, sans-serif;
+  fill: var(--rx-ink);
+}
+.rx-gauge-of {
+  font: 400 13px/1 var(--rx-font), Roboto, Arial, sans-serif;
+  fill: var(--rx-muted);
 }
 
+/* listas: o que segura e o que já está bom */
 .rx-list {
-  margin-top: 36px;
+  margin-top: 34px;
 }
 .rx-list h2,
 .rx-cta h2 {
   margin: 0 0 6px;
   font-size: 21px;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.25;
 }
 .rx-list ul {
@@ -225,6 +321,7 @@
   margin: 0;
   font-size: 17px;
   font-weight: 500;
+  line-height: 1.35;
 }
 .rx-list p {
   margin: 4px 0 0;
@@ -232,6 +329,7 @@
   font-size: 15px;
 }
 .rx-list-good li {
+  align-items: center;
   padding: 8px 0;
   border-bottom: 0;
 }
@@ -240,29 +338,63 @@
 }
 
 .rx-mark {
-  width: 22px;
-  height: 22px;
+  width: 30px;
+  height: 30px;
   flex: none;
-  margin-top: 1px;
+  padding: 5px;
+  border-radius: 50%;
   fill: none;
-  stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+.rx-mark circle {
+  display: none;
+}
 .rx-mark-bad {
-  stroke: var(--rx-bad);
+  background: var(--rx-red-soft);
+  stroke: var(--rx-red);
+  stroke-width: 2.6;
 }
 .rx-mark-ok {
-  stroke: var(--rx-ok);
+  background: var(--rx-green-soft);
+  stroke: var(--rx-green);
+  stroke-width: 2.4;
 }
 
+/* convite: quem vai atender, com foto, e o botão azul do método */
 .rx-cta {
-  margin-top: 40px;
-  padding: 22px 20px 20px;
-  border-radius: 18px;
-  background: #f8f9fa;
+  margin-top: 38px;
+  padding: 20px 18px 18px;
+  border-radius: 16px;
+  background: var(--rx-soft);
 }
-.rx-cta p {
+.rx-who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.rx-who img {
+  width: 56px;
+  height: 56px;
+  flex: none;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px #fff;
+}
+.rx-who p {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  line-height: 1.3;
+}
+.rx-who strong {
+  font-weight: 500;
+}
+.rx-who span {
+  color: var(--rx-muted);
+  font-size: 14px;
+}
+.rx-cta > p {
   margin: 0 0 18px;
   color: var(--rx-muted);
 }
@@ -270,31 +402,38 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 10px;
   min-height: 56px;
-  border-radius: 14px;
-  background: var(--rx-cta);
+  border-radius: 999px;
+  background: var(--rx-blue);
   color: #fff;
   font-size: 18px;
   font-weight: 500;
   text-decoration: none;
-  transition: background-color 160ms;
+  transition: background-color 150ms, box-shadow 150ms;
+}
+.rx-button svg {
+  width: 22px;
+  height: 22px;
+  fill: currentColor;
 }
 .rx-button:hover {
-  background: #b8330f;
+  background: var(--rx-blue-hover);
+  box-shadow: var(--rx-shadow);
 }
 .rx-button:focus-visible,
 .rx-optout:focus-visible {
-  outline: 3px solid #1a73e8;
+  outline: 3px solid var(--rx-blue);
   outline-offset: 3px;
 }
 
 .rx-foot {
-  margin-top: 36px;
+  margin-top: 34px;
   color: var(--rx-muted);
   font-size: 13px;
 }
 .rx-foot p {
-  margin: 0 0 12px;
+  margin: 0 0 10px;
 }
 .rx-optout {
   padding: 8px 0;
@@ -307,11 +446,18 @@
   cursor: pointer;
 }
 .rx-optout-done {
-  color: var(--rx-ok);
+  color: var(--rx-green);
+}
+
+@media (max-width: 360px) {
+  .rx-score {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .rx-meter span {
+  .rx-gauge-value {
     animation: none;
   }
 }
