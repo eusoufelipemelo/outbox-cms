@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import localFont from "next/font/local";
 import { db } from "@/lib/supabase/admin";
-import type { Finding } from "@/lib/prospect/score";
+import { shortName, type Finding } from "@/lib/prospect/score";
 import { Actions, Optout } from "./actions";
 import "./raio-x.css";
 
@@ -125,9 +125,10 @@ export default async function RaioX({ params, searchParams }: { params: Promise<
   if (pos >= 5) list.push({ ...results[pos], n: pos + 1, you: true });
   if (pos < 0) list.push({ id: p.place_id, name: p.name, rating: p.rating, reviews: p.reviews, n: 0, you: true });
 
+  const nome = shortName(p.name);
   const problems = p.findings.filter((f) => !f.ok);
   const good = p.findings.filter((f) => f.ok);
-  const cta = `https://wa.me/${OUTBOX_WHATSAPP}?text=${encodeURIComponent(`Olá, Felipe! Vi o raio-x de ${p.name} no Google e quero entender como corrigir. (código ${p.code})`)}`;
+  const cta = `https://wa.me/${OUTBOX_WHATSAPP}?text=${encodeURIComponent(`Olá, Felipe! Vi o raio-x de ${nome} no Google e quero entender como corrigir. (código ${p.code})`)}`;
 
   return (
     <div className={`rx ${sans.variable}`}>
@@ -147,7 +148,7 @@ export default async function RaioX({ params, searchParams }: { params: Promise<
         </div>
         <p className="rx-date">Feito em {dataBr(p.created_at)}</p>
 
-        <h1 className="rx-title">Como {p.name} aparece no Google</h1>
+        <h1 className="rx-title">Como {nome} aparece no Google</h1>
 
         <section className="rx-search" aria-label="Resultado da busca">
           <div className="rx-box">
@@ -177,8 +178,8 @@ export default async function RaioX({ params, searchParams }: { params: Promise<
           </ol>
           <p className="rx-note">
             {pos >= 0
-              ? `Nesta busca, ${p.name} apareceu em ${pos + 1}º lugar. A ordem muda um pouco conforme quem pesquisa e de onde.`
-              : `${p.name} não apareceu entre os primeiros desta busca.`}
+              ? `Nesta busca, ${nome} apareceu em ${pos + 1}º lugar. A ordem muda um pouco conforme quem pesquisa e de onde.`
+              : `${nome} não apareceu entre os primeiros desta busca.`}
           </p>
         </section>
 

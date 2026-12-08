@@ -1,5 +1,5 @@
 import { NICHES, type Niche } from "./config";
-import type { Finding } from "./score";
+import { shortName, type Finding } from "./score";
 
 // Modelos das mensagens da prospecção (aprovados pelo Felipe). Cada uma usa só dados reais da empresa.
 
@@ -18,7 +18,8 @@ export function greeting(d = new Date()): string {
 
 const mainProblem = (p: ProspectForMessage) => p.findings.find((f) => !f.ok && f.short)?.short ?? null;
 
-export function messageFor(p: ProspectForMessage, stage: number, link: string, now = new Date()): string {
+export function messageFor(full: ProspectForMessage, stage: number, link: string, now = new Date()): string {
+  const p = { ...full, name: shortName(full.name) };
   const problem = mainProblem(p);
   if (stage === 0) {
     return [

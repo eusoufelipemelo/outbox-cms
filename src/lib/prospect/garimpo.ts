@@ -60,6 +60,9 @@ function addBusinessDays(from: Date, days: number): string {
   return `${day}T08:00:00${BRT}`;
 }
 
+/** Hospital, Santa Casa, laboratório e exame de imagem não disputam cliente com um consultório: ficam fora da comparação. */
+const NOT_COMPETITOR = /santa casa|hospital|laborat[oó]rio|diagn[oó]stico por imagem|pronto[- ]socorro|\bUPA\b|\bUBS\b/i;
+
 const fold = (v: string) => v.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 
 /** Celular brasileiro com DDD vira o número do WhatsApp com 55; fixo não serve. */
@@ -151,7 +154,7 @@ async function harvest(niche: Niche, city: string, block: { names: string[]; dom
     if ((domain && block.domains.includes(domain)) || block.names.some((n) => fold(data.name).includes(n))) continue;
 
     const competitors: Competitor[] = results
-      .filter((r, j) => j !== i && r.operational && r.name && r.reviews > data.reviews)
+      .filter((r, j) => j !== i && r.operational && r.name && r.reviews > data.reviews && !NOT_COMPETITOR.test(r.name))
       .sort((a, b) => b.reviews - a.reviews)
       .slice(0, 3)
       .map((r) => ({ name: r.name, rating: r.rating, reviews: r.reviews }));
@@ -180,7 +183,10 @@ async function harvest(niche: Niche, city: string, block: { names: string[]; dom
         score,
         findings,
         competitors,
-        results: results.slice(0, 8).map((r) => ({ id: r.id, name: r.name, rating: r.rating, reviews: r.reviews })),
+        // os 8 primeiros e, se a empresa ficou além deles, ela também (para o Raio-X mostrar a posição real)
+        results: results
+          .filter((_, j) => j < 8 || j === i)
+          .map((r) => ({ id: r.id, name: r.name, rating: r.rating, reviews: r.reviews })),
         site_checks: site ? { ok: site.ok, checks: site.checks.map((c) => ({ id: c.id, ok: c.ok, label: c.label })) } : null,
         status: score >= SKIP_SCORE_FROM ? "skipped" : "new",
       });

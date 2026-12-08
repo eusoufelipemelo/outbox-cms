@@ -45,11 +45,22 @@ export function scorePlace(p: PlaceData, site: SiteChecks | null): number {
   return Math.min(100, reviews + rating + photos + hours + siteScore + phone + operational);
 }
 
+/**
+ * Nome curto para frases: o Google costuma trazer o nome com especialidade ou cidade depois de " | " ou " - "
+ * ("Nutricionista Isadora Giacon - Santa Cruz do Rio Pardo"). Corta ali, se o que sobra ainda for um nome de verdade.
+ */
+export function shortName(name: string): string {
+  const full = name.trim();
+  const cut = full.split(/\s+[|\-–—]\s+/)[0].trim();
+  return cut !== full && cut.length >= 8 && cut.split(/\s+/).length >= 2 ? cut : full;
+}
+
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** Pontos do Raio-X, com números reais. Os problemas vêm primeiro, do que mais pesa para o que menos pesa. */
 export function findingsFor(p: PlaceData, site: SiteChecks | null, competitors: Competitor[]): Finding[] {
-  const top = [...competitors].sort((a, b) => b.reviews - a.reviews)[0];
+  const best = [...competitors].sort((a, b) => b.reviews - a.reviews)[0];
+  const top = best ? { ...best, name: shortName(best.name) } : undefined;
   const out: Finding[] = [];
 
   const fewReviews = p.reviews < 30 || (top && top.reviews >= p.reviews * 2 && top.reviews - p.reviews >= 15);
