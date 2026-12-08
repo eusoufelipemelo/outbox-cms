@@ -17,7 +17,7 @@ export type PlaceData = {
 export type Competitor = { name: string; rating: number | null; reviews: number };
 
 export type Finding = {
-  id: "reviews" | "rating" | "site" | "site_weak" | "photos" | "hours";
+  id: "reviews" | "rating" | "site" | "site_weak" | "photos" | "hours" | "profile" | "blog";
   ok: boolean;
   title: string;
   detail: string;
@@ -125,6 +125,33 @@ export function findingsFor(p: PlaceData, site: SiteChecks | null, competitors: 
     out.push({ id: "rating", ok: false, title: "Nota média abaixo dos concorrentes", detail: `A nota média é ${p.rating.toFixed(1).replace(".", ",")}. Responder às avaliações e pedir avaliação aos clientes satisfeitos ajuda a subir.`, short: `a nota média do perfil está em ${p.rating.toFixed(1).replace(".", ",")}` });
   }
 
-  const weight: Record<Finding["id"], number> = { reviews: 5, site: 4, site_weak: 3, rating: 2, photos: 2, hours: 1 };
-  return out.sort((a, b) => Number(a.ok) - Number(b.ok) || weight[b.id] - weight[a.id]);
+  return sortFindings(out);
+}
+
+/** Ordem dos pontos: problemas primeiro, do que mais pesa para o que menos pesa. */
+export function sortFindings(list: Finding[]): Finding[] {
+  const weight: Record<Finding["id"], number> = { profile: 9, reviews: 5, site: 4, blog: 3, site_weak: 3, rating: 2, photos: 2, hours: 1 };
+  return [...list].sort((a, b) => Number(a.ok) - Number(b.ok) || weight[b.id] - weight[a.id]);
+}
+
+/** Empresa sem Perfil da Empresa no Google: o ponto que mais pesa no Raio-X. */
+export function noProfileFinding(query: string): Finding {
+  return {
+    id: "profile",
+    ok: false,
+    title: "Sem Perfil da Empresa no Google",
+    detail: `Quem procura "${query}" no Google e no Maps vê as empresas acima, mas não encontra vocês. Sem o perfil, a empresa não aparece no mapa, não recebe avaliações e não recebe ligações pelo Google.`,
+    short: `quem procura "${query}" no Google Maps não encontra vocês`,
+  };
+}
+
+/** Site com blog pronto e nenhum artigo publicado (só dá para saber nos sites ligados ao CMS). */
+export function emptyBlogFinding(query: string): Finding {
+  return {
+    id: "blog",
+    ok: false,
+    title: "O blog do site está sem artigos",
+    detail: `O site já tem um blog pronto, mas nenhum artigo publicado. Cada artigo é uma página nova que o Google pode mostrar e que as IAs, como ChatGPT e Gemini, podem citar quando alguém pesquisa "${query}".`,
+    short: "o blog do site está pronto, mas ainda sem nenhum artigo",
+  };
 }

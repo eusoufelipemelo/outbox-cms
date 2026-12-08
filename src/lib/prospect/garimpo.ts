@@ -22,7 +22,7 @@ import { findingsFor, scorePlace, type Competitor, type PlaceData } from "./scor
 // Garimpo diário: busca no Google Maps (dentro do uso gratuito), monta o Raio-X de cada empresa
 // nova e põe na fila do dia os cartões que chegam ao Felipe no Telegram, espaçados das 9h às 17h.
 
-type Place = {
+export type Place = {
   id: string;
   displayName?: { text?: string };
   formattedAddress?: string;
@@ -61,9 +61,9 @@ function addBusinessDays(from: Date, days: number): string {
 }
 
 /** Hospital, Santa Casa, laboratório e exame de imagem não disputam cliente com um consultório: ficam fora da comparação. */
-const NOT_COMPETITOR = /santa casa|hospital|laborat[oó]rio|diagn[oó]stico por imagem|pronto[- ]socorro|\bUPA\b|\bUBS\b/i;
+export const NOT_COMPETITOR = /santa casa|hospital|laborat[oó]rio|diagn[oó]stico por imagem|pronto[- ]socorro|\bUPA\b|\bUBS\b/i;
 
-const fold = (v: string) => v.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+export const fold = (v: string) => v.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 
 /** Celular brasileiro com DDD vira o número do WhatsApp com 55; fixo não serve. */
 export function mobileFrom(phone: string | null | undefined): string | null {
@@ -71,12 +71,12 @@ export function mobileFrom(phone: string | null | undefined): string | null {
   return d.length === 11 && d[2] === "9" ? `55${d}` : null;
 }
 
-function newCode(): string {
+export function newCode(): string {
   const abc = "abcdefghjkmnpqrstuvwxyz23456789";
   return [...randomBytes(7)].map((b) => abc[b % abc.length]).join("");
 }
 
-async function searchPlaces(query: string): Promise<Place[]> {
+export async function searchPlaces(query: string): Promise<Place[]> {
   const key = env.googleApiKey;
   if (!key) throw new Error("GOOGLE_API_KEY ausente.");
   const res = await fetch("https://places.googleapis.com/v1/places:searchText", {
@@ -96,7 +96,7 @@ async function searchPlaces(query: string): Promise<Place[]> {
   return json.places ?? [];
 }
 
-const toData = (p: Place): PlaceData => ({
+export const toData = (p: Place): PlaceData => ({
   name: p.displayName?.text?.trim() ?? "",
   rating: typeof p.rating === "number" ? p.rating : null,
   reviews: p.userRatingCount ?? 0,

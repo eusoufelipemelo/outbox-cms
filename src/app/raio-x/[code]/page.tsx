@@ -123,6 +123,7 @@ export default async function RaioX({ params, searchParams }: { params: Promise<
   const pos = results.findIndex((r) => r.id === p.place_id);
   const list: (Result & { n: number; you: boolean })[] = results.slice(0, 5).map((r, i) => ({ ...r, n: i + 1, you: r.id === p.place_id }));
   if (pos >= 5) list.push({ ...results[pos], n: pos + 1, you: true });
+  const noProfile = p.place_id.startsWith("sem-perfil-");
   if (pos < 0) list.push({ id: p.place_id, name: p.name, rating: p.rating, reviews: p.reviews, n: 0, you: true });
 
   const nome = shortName(p.name);
@@ -168,17 +169,25 @@ export default async function RaioX({ params, searchParams }: { params: Promise<
                   {r.you ? <span className="rx-tag">Vocês</span> : null}
                 </span>
                 <span className="rx-meta">
-                  <Stars rating={r.rating} />
-                  <span className="rx-count">
-                    {r.reviews} {r.reviews === 1 ? "avaliação" : "avaliações"}
-                  </span>
+                  {r.you && noProfile ? (
+                    <span>Não aparece no Google Maps</span>
+                  ) : (
+                    <>
+                      <Stars rating={r.rating} />
+                      <span className="rx-count">
+                        {r.reviews} {r.reviews === 1 ? "avaliação" : "avaliações"}
+                      </span>
+                    </>
+                  )}
                 </span>
               </li>
             ))}
           </ol>
           <p className="rx-note">
-            {pos >= 0
-              ? `Nesta busca, ${nome} apareceu em ${pos + 1}º lugar. A ordem muda um pouco conforme quem pesquisa e de onde.`
+            {noProfile
+              ? `Sem o Perfil da Empresa no Google, ${nome} não aparece nesta busca nem no Google Maps.`
+              : pos >= 0
+                ? `Nesta busca, ${nome} apareceu em ${pos + 1}º lugar. A ordem muda um pouco conforme quem pesquisa e de onde.`
               : `${nome} não apareceu entre os primeiros desta busca.`}
           </p>
         </section>

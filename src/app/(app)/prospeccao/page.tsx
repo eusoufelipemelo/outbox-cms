@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { NICHES, dailyTarget, type Niche } from "@/lib/prospect/config";
 import { brDay } from "@/lib/prospect/garimpo";
 import { raioXUrl } from "@/lib/prospect/cards";
+import { RaioXForm } from "./raio-x-form";
 
 export const metadata: Metadata = { title: "Prospecção" };
 export const dynamic = "force-dynamic";
@@ -118,6 +119,12 @@ export default async function ProspeccaoPage() {
       <p className="mt-3 text-sm text-muted">
         {reserve ?? 0} empresas na reserva para os próximos dias. {total ?? 0} encontradas até agora.
       </p>
+
+      <section className="mt-10">
+        <h2 className="text-[17px] font-semibold text-ink">Raio-X de uma empresa específica</h2>
+        <p className="mt-1 text-sm text-muted">Para cliente antigo, indicação ou quem pediu: gera o link para você mandar na sua própria mensagem.</p>
+        <RaioXForm />
+      </section>
 
       <section className="mt-10">
         <h2 className="text-[17px] font-semibold text-ink">Fila de hoje</h2>
