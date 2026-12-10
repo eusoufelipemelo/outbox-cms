@@ -5,7 +5,9 @@ import { env } from "@/lib/env";
 import { checkSite, type SiteChecks } from "@/lib/diagnostics/site-checks";
 import { cleanDomain } from "@/lib/utils";
 import {
+  CAPITAL,
   CITIES,
+  MAX_PER_CITY_PER_DAY,
   FOLLOWUP_DAYS,
   MAX_SEARCHES_PER_DAY,
   MAX_SEARCHES_PER_MONTH,
@@ -122,8 +124,16 @@ async function nextCombos(limit: number): Promise<{ niche: Niche; city: string }
   const { data } = await db().from("prospect_searches").select("niche, city").gte("at", since);
   const recent = new Set(((data ?? []) as { niche: string; city: string }[]).map((r) => `${r.niche}|${r.city}`));
   const combos: { niche: Niche; city: string }[] = [];
-  // cidade por cidade, da sede para longe, alternando os nichos
-  for (const city of CITIES) for (const niche of Object.keys(NICHES) as Niche[]) if (!recent.has(`${niche}|${city}`)) combos.push({ niche, city });
+  // Rodízio (pedido do Felipe, 09/12/2026): cada rodada passa uma vez por cidade, com um nicho diferente
+  // em cada uma, para a fila não vir inteira de uma cidade só. A capital fica para o fim.
+  const niches = Object.keys(NICHES) as Niche[];
+  const region = CITIES.filter((c) => c !== CAPITAL);
+  for (let round = 0; round < niches.length; round++)
+    for (const [i, city] of region.entries()) {
+      const niche = niches[(i + round) % niches.length];
+      if (!recent.has(`${niche}|${city}`)) combos.push({ niche, city });
+    }
+  for (const niche of niches) if (!recent.has(`${niche}|${CAPITAL}`)) combos.push({ niche, city: CAPITAL });
   return combos.slice(0, limit);
 }
 
@@ -219,21 +229,30 @@ async function queueToday(today: string): Promise<number> {
 
   const { data: fresh } = await db()
     .from("prospects")
-    .select("id, niche, score, reviews")
+    .select("id, niche, city, score, reviews")
     .eq("status", "new")
     .order("created_at", { ascending: true })
     .limit(200);
-  // empresa de verdade (pelo menos 3 avaliações) e com mais coisa a corrigir primeiro, um nicho de cada vez
-  const pool = ((fresh ?? []) as { id: string; niche: string; score: number; reviews: number }[]).sort(
+  // empresa de verdade (pelo menos 3 avaliações) e com mais coisa a corrigir primeiro
+  const pool = ((fresh ?? []) as { id: string; niche: string; city: string; score: number; reviews: number }[]).sort(
     (a, b) => Number(b.reviews >= 3) - Number(a.reviews >= 3) || a.score - b.score,
   );
-  const byNiche = new Map<string, typeof pool>();
-  for (const p of pool) byNiche.set(p.niche, [...(byNiche.get(p.niche) ?? []), p]);
+  // uma cidade de cada vez e, dentro dela, um nicho de cada vez; no máximo MAX_PER_CITY_PER_DAY por cidade
+  const byCity = new Map<string, typeof pool>();
+  for (const p of pool) byCity.set(p.city, [...(byCity.get(p.city) ?? []), p]);
+  for (const [city, list] of byCity) {
+    const byNiche = new Map<string, typeof pool>();
+    for (const p of list) byNiche.set(p.niche, [...(byNiche.get(p.niche) ?? []), p]);
+    const mixed: typeof pool = [];
+    while ([...byNiche.values()].some((l) => l.length)) for (const l of byNiche.values()) { const n = l.shift(); if (n) mixed.push(n); }
+    byCity.set(city, mixed.slice(0, MAX_PER_CITY_PER_DAY));
+  }
   const picks: string[] = [];
-  while (picks.length < target - followups.length && [...byNiche.values()].some((l) => l.length)) {
-    for (const list of byNiche.values()) {
+  const room = target - followups.length;
+  while (picks.length < room && [...byCity.values()].some((l) => l.length)) {
+    for (const list of byCity.values()) {
       const next = list.shift();
-      if (next && picks.length < target - followups.length) picks.push(next.id);
+      if (next && picks.length < room) picks.push(next.id);
     }
   }
 
@@ -279,7 +298,11 @@ export async function processProspecting(): Promise<string | null> {
     db().from("prospect_searches").select("id", { count: "exact", head: true }).gte("at", `${today}T00:00:00${BRT}`),
     db().from("prospects").select("id", { count: "exact", head: true }).eq("status", "new"),
   ]);
-  const need = Math.max(0, dailyTarget(today) * 3 - (pool ?? 0));
+  // a reserva precisa de variedade: com poucas cidades nela, busca mais (cada cidade entra com no máximo MAX_PER_CITY_PER_DAY por dia)
+  const { data: poolCities } = await db().from("prospects").select("city").eq("status", "new").limit(500);
+  const cities = new Set(((poolCities ?? []) as { city: string }[]).map((r) => r.city)).size;
+  const short = cities * MAX_PER_CITY_PER_DAY < dailyTarget(today);
+  const need = Math.max(short ? dailyTarget(today) : 0, dailyTarget(today) * 3 - (pool ?? 0));
   const budget = Math.min(MAX_SEARCHES_PER_DAY - (dayCount ?? 0), MAX_SEARCHES_PER_MONTH - (monthCount ?? 0));
   let added = 0;
   let searches = 0;

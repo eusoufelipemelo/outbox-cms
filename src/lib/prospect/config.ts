@@ -38,6 +38,12 @@ export const CITIES = [
   "São Paulo",
 ] as const;
 
+/** A capital entra só depois de todas as outras cidades. */
+export const CAPITAL = "São Paulo";
+
+/** Cartões novos de uma mesma cidade por dia (pedido do Felipe, 09/12/2026: vinha quase tudo de Santa Cruz). */
+export const MAX_PER_CITY_PER_DAY = 3;
+
 /**
  * Uso gratuito do Google Maps: a busca com telefone, site e nota é cobrada como "Text Search Enterprise",
  * que tem 1.000 chamadas grátis por mês. As travas abaixo deixam a conta bem longe disso.
