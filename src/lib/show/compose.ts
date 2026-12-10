@@ -6,8 +6,7 @@ import { generateImage, imagesEnabled } from "@/lib/ai/image";
 import { pick } from "@/lib/settings-store";
 import { loadSettings } from "@/lib/settings";
 import { sendMediaGroup, sendMessage, telegramEnabled } from "@/lib/automation/telegram";
-import { publishIgPost, upload, uploadVideo } from "@/lib/instagram/compose";
-import { ehMotion, escolherMovimentos, laminaEmMovimento, LUGAR_CAPA, LUGAR_TWEET, lugarEditorial, MOTIONS } from "./motion";
+import { publishIgPost, upload } from "@/lib/instagram/compose";
 import { igAccount } from "@/lib/instagram/oauth";
 import { latestAiNews, POLITICAL, type NewsItem } from "./news";
 import { programById, programFor, type Program } from "./programs";
@@ -67,8 +66,6 @@ const slideSchema = z.object({
   title: z.string().describe("Título curto da lâmina, 2 a 4 palavras, no máximo 26 caracteres (conte). Ex.: 'Foto real vende'. Sem ponto final."),
   text: z.string().describe("Texto da lâmina: UMA frase curta e direta, no máximo 12 palavras (até 80 caracteres). Sem rótulo no começo (nada de 'O caso:', 'Fechamento:', nome do quadro), sem markdown, sem asteriscos."),
   bold: z.string().describe("Frase de impacto com no máximo 6 palavras (até 40 caracteres), com ideia NOVA: não repete nem resume o texto da mesma lâmina. Sem asteriscos."),
-  motion: z.enum(MOTIONS).describe("Elemento animado do mundo do Google que entra por cima da lâmina e combina com o assunto dela: busca (barra do Google digitando), pino (pino do Google Maps caindo), estrelas (avaliações preenchendo), velocimetro (velocidade/nota subindo até 100), grafico (linha do Google Trends subindo), check (checklist se marcando), notificacao (aviso de algo publicado/feito), ia (resposta de IA sendo digitada). Varie entre as lâminas."),
-  motion_label: z.string().describe("Texto curto do elemento animado, até 28 caracteres: a busca digitada (ex.: 'dentista perto de mim'), o nome no pino ('Seu negócio aqui'), a nota nas estrelas ('4,9'), até 3 itens do checklist separados por | ('Fotos | Horário | Avaliações'), a notificação ('Novo post publicado'), a resposta da IA ('Seu texto está pronto') ou o título do gráfico ('Buscas subindo'). Pode ficar vazio no velocimetro."),
   image_prompt: z.string().describe("Cena da imagem de apoio em inglês, 1 frase concreta e visual que combine com o tema da lâmina (ex.: a red map pin on a city street map, a magnifying glass over a shop window, a speedometer needle in the green, a smartphone on a shop counter). Nunca cite nomes de pessoas (nem o do autor), marcas, empresas ou produtos; objetos genéricos e sem logotipo; nada escrito."),
 });
 
@@ -121,7 +118,7 @@ function meaningful(t: string | null | undefined): boolean {
 function slideText(s: { text: string; bold: string }, program: string): { text: string; bold: string } {
   // Pouco texto (regra de 02/12/2026): no máximo uma frase curta e um negrito curto.
   let bold = clean(s.bold, 50, program);
-  let text = clean(s.text, 92, program);
+  const text = clean(s.text, 92, program);
   // o negrito às vezes vem repetido (ou só reescrito) dentro do texto: tira o negrito, nunca um pedaço do texto
   if (bold && (text.includes(bold) || overlap(text, bold) >= 0.6)) bold = "";
   if (!text) return { text: bold, bold: "" };
@@ -301,16 +298,6 @@ export function slideLabel(spec: SlideSpec, programName: string, i: number): { t
   }
 }
 
-/** Vídeo da lâmina com o elemento animado (null quando a lâmina não tem movimento). Erro sobe: sem movimento, sem post. */
-export async function laminaVideo(spec: SlideSpec, base: Buffer): Promise<{ mp4: Buffer; poster: Buffer } | null> {
-  const m = spec.motion;
-  if (!m || !ehMotion(m.kind)) return null;
-  const lugar =
-    spec.kind === "tweet" ? LUGAR_TWEET : spec.kind === "cover" ? LUGAR_CAPA : spec.kind === "editorial" ? lugarEditorial(spec.imageFirst, !!spec.image) : null;
-  if (!lugar) return null;
-  return laminaEmMovimento(base, { kind: m.kind, label: m.label }, lugar);
-}
-
 /** Gera um post do programa e guarda em ig_posts (source "show"). */
 export async function createShowPost(input: { program?: Program; status: "draft" | "awaiting"; scheduledAt?: Date | null }): Promise<{ id: string; urls: string[]; media: string[]; title: string; program: Program }> {
   await loadSettings();
@@ -427,29 +414,9 @@ export async function createShowPost(input: { program?: Program; status: "draft"
       { kind: "tweet", text: closingText, bold: `Segue @${ctx.author.handle}`, image: null, program: program.name, look, index: total, total },
     ];
   }
-  // Movimento (regra de 02/12/2026): cada lâmina, menos o fechamento, ganha um elemento animado.
-  const drafts = isCapa ? [out.cover, ...slides.map(({ sl }) => sl)] : slides.map(({ sl }) => sl);
-  const comMovimento = specs.map((sp) => !(sp.kind === "closing" || (sp.kind === "tweet" && !sp.image)));
-  const escolhas = escolherMovimentos(
-    drafts.map((d, i) => ({
-      texto: i === 0 && isCapa ? `${headline} ${d?.text ?? ""}` : `${d?.title ?? ""} ${d?.text ?? ""} ${d?.bold ?? ""}`,
-      ia: d?.motion,
-      label: clean(d?.motion_label ?? "", 34),
-    })),
-  );
-  specs = specs.map((sp, i) => (comMovimento[i] && escolhas[i] ? { ...sp, motion: escolhas[i] } : sp));
+  // Lâminas como imagem (pedido do Felipe, 09/12/2026): sem vídeo nem elemento animado por cima.
   const buffers = await Promise.all(specs.map((sp) => renderSpec(sp, ctx.author)));
-  const videos: (string | null)[] = new Array(specs.length).fill(null);
-  const posters: Buffer[] = [...buffers];
-  // gera um vídeo por vez (ffmpeg pesa); se algum falhar, o post não sai (só publica com movimento)
-  for (let i = 0; i < specs.length; i++) {
-    const v = await laminaVideo(specs[i], buffers[i]);
-    if (!v) continue;
-    posters[i] = v.poster;
-    videos[i] = await uploadVideo(ctx.clientId, v.mp4, `programa-${program.id}-${i + 1}`);
-  }
-  if (!videos.some(Boolean)) throw new Error("O movimento das lâminas não foi gerado; o post não foi salvo.");
-  const urls = await Promise.all(posters.map((b, i) => upload(ctx.clientId, b, `programa-${program.id}-${i + 1}`)));
+  const urls = await Promise.all(buffers.map((b, i) => upload(ctx.clientId, b, `programa-${program.id}-${i + 1}`)));
 
   const sources = out.sources.filter((u) => news.some((n) => n.link === u));
   const tags = [...new Set(out.hashtags.map((h) => h.replace(/^#/, "").replace(/\s+/g, "").toLowerCase()).filter(Boolean))].slice(0, 12);
@@ -467,7 +434,6 @@ export async function createShowPost(input: { program?: Program; status: "draft"
   const caption = `${body}${sourceLine}\n\n#${program.name.replace(/\s+/g, "")} ${tags.map((t) => `#${t}`).join(" ")}`.slice(0, 2200);
   const meta = specs.map((spec, i) => ({
     url: urls[i],
-    ...(videos[i] ? { video: videos[i] } : {}),
     ...slideLabel(spec, program.name, i),
     spec,
     ...(spec.kind === "closing" && spec.photoId ? { photo_id: spec.photoId } : {}),
@@ -487,7 +453,7 @@ export async function createShowPost(input: { program?: Program; status: "draft"
     .select("id")
     .single();
   if (error || !data) throw new Error(`Não foi possível salvar o post: ${error?.message ?? "sem retorno"}`);
-  return { id: (data as { id: string }).id, urls, media: urls.map((u, i) => videos[i] ?? u), title: meta[0].title ?? program.name, program };
+  return { id: (data as { id: string }).id, urls, media: urls, title: meta[0].title ?? program.name, program };
 }
 
 // ---------- Agenda: gera 1 hora antes, manda para o veto no Telegram, publica no horário ----------

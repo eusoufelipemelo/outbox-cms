@@ -3,8 +3,7 @@ import { z } from "zod";
 import { generate } from "@/lib/ai/server";
 import { db } from "@/lib/supabase/admin";
 import { upload } from "@/lib/instagram/compose";
-import { bookPhoto, laminaVideo, makeCoverImage, makeSupportImage, renderSpec, showContext, slideLabel } from "./compose";
-import { uploadVideo } from "@/lib/instagram/compose";
+import { bookPhoto, makeCoverImage, makeSupportImage, renderSpec, showContext, slideLabel } from "./compose";
 import type { SlideSpec } from "./spec";
 
 /** O que dá para mudar numa lâmina. Campos vazios ou ausentes mantêm o que já estava. */
@@ -159,11 +158,9 @@ export async function redoShowSlide(postId: string, index: number, input: SlideP
   if ((patch.newImage || patch.newPhoto) && !patch.zoom) next = { ...next, zoom: undefined };
 
   const base = await renderSpec(next, ctx.author);
-  // lâmina com movimento: refaz o vídeo também (e a capa do vídeo vira a imagem da lâmina)
-  const mov = await laminaVideo(next, base);
-  const buf = mov?.poster ?? base;
-  const url = await upload(row.client_id, buf, `programa-lamina-${index + 1}`);
-  const video = mov ? await uploadVideo(row.client_id, mov.mp4, `programa-lamina-${index + 1}`) : null;
+  // lâmina só como imagem (09/12/2026); um vídeo antigo da lâmina sai junto
+  const url = await upload(row.client_id, base, `programa-lamina-${index + 1}`);
+  const video = null;
   const programName = next.kind === "tweet" ? next.program : (row.slides[0]?.title ?? "").split(":")[0] || "Programa";
 
   // relê na hora de gravar: outra lâmina pode ter sido refeita enquanto esta era gerada

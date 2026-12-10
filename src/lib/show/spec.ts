@@ -4,7 +4,7 @@
  * As fotos ficam guardadas por URL.
  */
 /** Ajustes pedidos depois: `scale` aumenta ou diminui o texto; `zoom` aproxima a foto. */
-export type SlideTweaks = { scale?: number; zoom?: number; /** Elemento animado por cima da lâmina (vira vídeo). */ motion?: { kind: string; label?: string } };
+export type SlideTweaks = { scale?: number; zoom?: number; /** Legado: lâminas antigas tinham elemento animado (vira vídeo); não é mais gerado. */ motion?: { kind: string; label?: string } };
 
 export type SlideSpec = SlideTweaks &
   (
