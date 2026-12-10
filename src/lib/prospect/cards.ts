@@ -4,12 +4,12 @@ import { db } from "@/lib/supabase/admin";
 import { env } from "@/lib/env";
 import { escapeHtml } from "@/lib/automation/run";
 import { sendMessage, telegramEnabled, type TgButton } from "@/lib/automation/telegram";
-import { NICHES, type Niche } from "./config";
+import type { Niche } from "./config";
 import { brDay } from "./garimpo";
 import type { Finding } from "./score";
 
-// Cartões da prospecção no Telegram do Felipe: um por vez, no horário marcado na fila.
-// O botão "Enviar no WhatsApp" passa pelo CMS (marca o envio) e abre o WhatsApp com a mensagem pronta.
+// Prospecção no Telegram do Felipe: um aviso por dia com a tela de envio, avisos de quem abriu e o resumo das 18h.
+// O botão "Enviar" da tela passa pelo CMS (marca o envio) e abre o WhatsApp com a mensagem pronta.
 
 const BRT = "-03:00";
 
@@ -53,61 +53,51 @@ export function validSendToken(code: string, stage: number, token: string): bool
 
 export const raioXUrl = (code: string) => `${env.appUrl}/raio-x/${code}`;
 
-const STAGE_LABEL = ["Primeira mensagem", "Retorno (2ª mensagem)", "Último recado (3ª mensagem)"];
+export const STAGE_LABEL = ["Primeira mensagem", "Retorno", "Último recado"];
 
-function cardText(p: ProspectRow): string {
-  const problems = p.findings.filter((f) => !f.ok).slice(0, 3);
-  return [
-    `<b>${escapeHtml(p.name)}</b>`,
-    `${NICHES[p.niche].label} em ${escapeHtml(p.city)}. Nota ${p.score} de 100. ${p.reviews} avaliações.`,
-    `${STAGE_LABEL[p.stage] ?? STAGE_LABEL[0]}.`,
-    "",
-    problems.length ? problems.map((f) => `• ${escapeHtml(f.title)}`).join("\n") : "",
-    "",
-    `Raio-X: ${raioXUrl(p.code)}?equipe=1`,
-  ].join("\n");
-}
+/** Link do botão Enviar: passa pelo CMS (marca o envio) e abre o WhatsApp com o texto pronto. */
+export const sendUrl = (p: Pick<ProspectRow, "code" | "stage">) => `${env.appUrl}/raio-x/${p.code}/enviar?e=${p.stage}&t=${sendToken(p.code, p.stage)}`;
 
-function cardButtons(p: ProspectRow): TgButton[][] {
-  const send = `${env.appUrl}/raio-x/${p.code}/enviar?e=${p.stage}&t=${sendToken(p.code, p.stage)}`;
-  return [
-    [{ text: "📲 Enviar no WhatsApp", url: send }],
-    [
-      { text: "💬 Respondeu", callback_data: `pxr:${p.id}` },
-      { text: "⏭ Pular", callback_data: `pxs:${p.id}` },
-      { text: "🚫 Não contatar", callback_data: `pxo:${p.id}` },
-    ],
-  ];
-}
-
-/** Manda os cartões cuja hora chegou (normalmente um por ciclo). */
-export async function sendDueCards(): Promise<number> {
+/**
+ * Bloco diário (09/12/2026): quando a hora da fila chega, UM aviso no Telegram com o link da tela de envio,
+ * em vez de um cartão por empresa espalhado pelo dia.
+ */
+export async function sendDailyBlock(): Promise<number> {
   if (!telegramEnabled()) return 0;
   const chat = await ownerChat();
   if (!chat) return 0;
   const { data } = await db()
     .from("prospects")
-    .select(PROSPECT_COLUMNS)
+    .select("id, stage")
     .eq("status", "queued")
     .is("carded_at", null)
     .lte("queued_for", new Date().toISOString())
-    .order("queued_for", { ascending: true })
-    .limit(3);
-  let sent = 0;
-  for (const p of (data ?? []) as ProspectRow[]) {
-    // marca antes de mandar: dois ciclos ao mesmo tempo não mandam o mesmo cartão
-    const { data: claimed } = await db().from("prospects").update({ carded_at: new Date().toISOString() }).eq("id", p.id).is("carded_at", null).select("id");
-    if (!claimed?.length) continue;
-    try {
-      await sendMessage(chat, cardText(p), cardButtons(p));
-      await db().from("prospect_events").insert({ prospect_id: p.id, kind: "cartao", detail: STAGE_LABEL[p.stage] });
-      sent++;
-    } catch (err) {
-      await db().from("prospects").update({ carded_at: null }).eq("id", p.id);
-      console.error("[prospecção] cartão:", err instanceof Error ? err.message : err);
-    }
+    .limit(100);
+  const rows = (data ?? []) as { id: string; stage: number }[];
+  if (!rows.length) return 0;
+  // marca antes de mandar: dois ciclos ao mesmo tempo não mandam o aviso duas vezes
+  const { data: claimed } = await db()
+    .from("prospects")
+    .update({ carded_at: new Date().toISOString() })
+    .in("id", rows.map((r) => r.id))
+    .is("carded_at", null)
+    .select("id, stage");
+  const got = (claimed ?? []) as { id: string; stage: number }[];
+  if (!got.length) return 0;
+  const first = got.filter((r) => r.stage === 0).length;
+  const back = got.length - first;
+  const parts = [first ? `${first} primeira${first > 1 ? "s" : ""} mensage${first > 1 ? "ns" : "m"}` : "", back ? `${back} retorno${back > 1 ? "s" : ""}` : ""].filter(Boolean);
+  try {
+    await sendMessage(
+      chat,
+      [`<b>Envio de hoje: ${got.length} mensage${got.length > 1 ? "ns" : "m"} prontas</b>`, `${parts.join(" e ")}. Leva uns 5 minutos: é só tocar em Enviar em cada uma.`].join("\n"),
+      [[{ text: "📲 Abrir o envio de hoje", url: `${env.appUrl}/prospeccao/envio` }]],
+    );
+  } catch (err) {
+    await db().from("prospects").update({ carded_at: null }).in("id", got.map((r) => r.id));
+    throw err;
   }
-  return sent;
+  return got.length;
 }
 
 /** Aviso na hora para o Felipe (abriu o Raio-X, tocou em "Quero corrigir", pediu para sair). */

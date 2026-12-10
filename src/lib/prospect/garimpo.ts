@@ -15,7 +15,8 @@ import {
   SEARCH_AGAIN_DAYS,
   SKIP_SCORE_FROM,
   WINDOW_END_HOUR,
-  WINDOW_START_HOUR,
+  BLOCK_HOUR,
+  BLOCK_MINUTE,
   dailyTarget,
   type Niche,
 } from "./config";
@@ -258,14 +259,11 @@ async function queueToday(today: string): Promise<number> {
 
   const ids = [...followups.map((f) => f.id), ...picks];
   if (!ids.length) return 0;
-  // espaçados na janela que ainda resta hoje, com uns minutos de variação
-  const startMs = Math.max(new Date(`${today}T${String(WINDOW_START_HOUR).padStart(2, "0")}:00:00${BRT}`).getTime(), Date.now() + 60_000);
-  const endMs = new Date(`${today}T${String(WINDOW_END_HOUR).padStart(2, "0")}:00:00${BRT}`).getTime();
-  if (endMs <= startMs) return 0;
-  const step = (endMs - startMs) / ids.length;
+  // todas no bloco das 8h30 (ou logo, se a fila for montada depois disso); 1 s de diferença só para manter a ordem
+  const blockMs = new Date(`${today}T${String(BLOCK_HOUR).padStart(2, "0")}:${String(BLOCK_MINUTE).padStart(2, "0")}:00${BRT}`).getTime();
+  const startMs = Math.max(blockMs, Date.now() + 60_000);
   for (const [i, id] of ids.entries()) {
-    const jitter = Math.floor((Math.random() - 0.5) * Math.min(step * 0.5, 8 * 60_000));
-    const at = new Date(Math.min(endMs, Math.max(startMs, startMs + step * i + step / 2 + jitter))).toISOString();
+    const at = new Date(startMs + i * 1000).toISOString();
     const follow = followups.find((f) => f.id === id);
     await db()
       .from("prospects")

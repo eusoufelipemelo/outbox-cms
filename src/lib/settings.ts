@@ -210,6 +210,19 @@ export const GROUPS: Group[] = [
     ],
   },
   {
+    id: "prospeccao",
+    title: "Prospecção",
+    description: "Raio-X que vai para as empresas da prospecção.",
+    fields: [
+      {
+        key: "prospect_booking_url",
+        label: "Link da sua agenda (página de agendamento do Google)",
+        placeholder: "https://calendar.app.google/...",
+        hint: "Com o link, o botão principal do Raio-X vira \"Agendar uma conversa\" e a empresa escolhe o horário sozinha. Em branco, o botão abre o WhatsApp.",
+      },
+    ],
+  },
+  {
     id: "telegram",
     title: "Telegram",
     description: "Bot que leva o rascunho para o cliente aprovar.",

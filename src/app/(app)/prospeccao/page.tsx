@@ -72,7 +72,7 @@ export default async function ProspeccaoPage() {
 
   const count = (k: string) => ((events ?? []) as { kind: string }[]).filter((e) => e.kind === k).length;
   const stats = [
-    { label: "Cartões hoje", value: `${(queue ?? []).length} de ${dailyTarget(today)}` },
+    { label: "Mensagens hoje", value: `${(queue ?? []).length} de ${dailyTarget(today)}` },
     { label: "Mensagens enviadas", value: count("enviado") },
     { label: "Abriram o Raio-X", value: count("abriu") },
     { label: "Quero corrigir", value: count("quero_corrigir") },
@@ -105,7 +105,7 @@ export default async function ProspeccaoPage() {
     <>
       <PageHeader
         title="Prospecção"
-        description="Todo dia útil o CMS busca no Google Maps dentistas, médicos, nutricionistas, lojas de planejados e experts (advogados, psicólogos, consultores e mentores) da região da OutBox com o perfil fraco, monta o Raio-X de cada um e manda os cartões no seu Telegram, das 9h às 17h. Você só toca em Enviar no WhatsApp."
+        description="Todo dia útil o CMS busca no Google Maps dentistas, médicos, nutricionistas, lojas de planejados e experts (advogados, psicólogos, consultores e mentores) da região da OutBox com o perfil fraco, em rodízio de cidades, e monta o Raio-X de cada um. Às 8h30 chega um aviso no Telegram com o envio do dia: você só toca em Enviar em cada mensagem."
       />
 
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
@@ -127,11 +127,16 @@ export default async function ProspeccaoPage() {
       </section>
 
       <section className="mt-10">
-        <h2 className="text-[17px] font-semibold text-ink">Fila de hoje</h2>
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="text-[17px] font-semibold text-ink">Fila de hoje</h2>
+          <a href="/prospeccao/envio" className="text-[15px] font-semibold text-ink underline underline-offset-4">
+            Abrir o envio de hoje
+          </a>
+        </div>
         {(queue ?? []).length ? (
           list(queue as Row[], (r) => hora(r.queued_for))
         ) : (
-          <p className="mt-3 text-sm text-muted">A fila de hoje ainda não foi montada. Ela sai a partir das 6h, nos dias úteis.</p>
+          <p className="mt-3 text-sm text-muted">A fila de hoje ainda não foi montada. Ela sai às 6h dos dias úteis e fica pronta para envio às 8h30.</p>
         )}
       </section>
 

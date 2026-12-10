@@ -421,7 +421,19 @@
   background: var(--rx-blue-hover);
   box-shadow: var(--rx-shadow);
 }
+.rx-alt {
+  display: block;
+  margin-top: 14px;
+  text-align: center;
+  color: var(--rx-blue);
+  font-size: 16px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 10px 0;
+}
 .rx-button:focus-visible,
+.rx-alt:focus-visible,
 .rx-optout:focus-visible {
   outline: 3px solid var(--rx-blue);
   outline-offset: 3px;

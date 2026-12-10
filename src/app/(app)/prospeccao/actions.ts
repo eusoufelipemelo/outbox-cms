@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { NICHES, type Niche } from "@/lib/prospect/config";
 import { createRaioX } from "@/lib/prospect/avulso";
 import { raioXUrl } from "@/lib/prospect/cards";
+import { db } from "@/lib/supabase/admin";
 
 export type RaioXState = { ok: true; url: string; name: string; profile: boolean } | { ok: false; error: string } | null;
 
@@ -53,4 +54,22 @@ export async function gerarRaioX(_prev: RaioXState, form: FormData): Promise<Rai
       error: `Não deu para gerar o Raio-X: ${err instanceof Error ? err.message : "erro desconhecido"}. Tente de novo em alguns minutos.`,
     };
   }
+}
+
+/** Botões pequenos da tela de envio: respondeu, pular ou não contatar mais (os mesmos do antigo cartão do Telegram). */
+export async function marcarProspect(id: string, kind: "respondeu" | "pulado" | "saiu"): Promise<{ ok: boolean }> {
+  await requireUser();
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return { ok: false };
+  const patch =
+    kind === "respondeu"
+      ? { status: "replied", replied_at: new Date().toISOString(), next_followup_at: null }
+      : kind === "pulado"
+        ? { status: "skipped", next_followup_at: null }
+        : { status: "optout", next_followup_at: null };
+  const { data } = await db().from("prospects").update(patch).eq("id", id).select("id");
+  if (!data?.length) return { ok: false };
+  await db().from("prospect_events").insert({ prospect_id: id, kind });
+  revalidatePath("/prospeccao/envio");
+  revalidatePath("/prospeccao");
+  return { ok: true };
 }

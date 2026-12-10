@@ -4,6 +4,8 @@ import localFont from "next/font/local";
 import { db } from "@/lib/supabase/admin";
 import { shortName, type Finding } from "@/lib/prospect/score";
 import { Actions, Optout } from "./actions";
+import { loadSettings } from "@/lib/settings";
+import { pick } from "@/lib/settings-store";
 import "./raio-x.css";
 
 // Raio-X do Google de uma empresa da prospecção. Abre pelo celular a partir da mensagem do Felipe.
@@ -129,6 +131,8 @@ export default async function RaioX({ params, searchParams }: { params: Promise<
   const nome = shortName(p.name);
   const problems = p.findings.filter((f) => !f.ok);
   const good = p.findings.filter((f) => f.ok);
+  await loadSettings();
+  const booking = pick("prospect_booking_url");
   const cta = `https://wa.me/${OUTBOX_WHATSAPP}?text=${encodeURIComponent(`Olá, Felipe! Vi o raio-x de ${nome} no Google e quero entender como corrigir. (código ${p.code})`)}`;
 
   return (
@@ -249,8 +253,12 @@ export default async function RaioX({ params, searchParams }: { params: Promise<
             </p>
           </div>
           <h2 id="rx-cta">Quer resolver isso?</h2>
-          <p>O Felipe, da OutBox, mostra pelo WhatsApp, em 10 minutos, o que corrigir primeiro. Sem compromisso.</p>
-          <Actions code={p.code} href={cta} track={!equipe} />
+          <p>
+            {booking
+              ? "Escolha um horário e o Felipe, da OutBox, mostra em 15 minutos o que corrigir primeiro. Sem compromisso."
+              : "O Felipe, da OutBox, mostra pelo WhatsApp, em 10 minutos, o que corrigir primeiro. Sem compromisso."}
+          </p>
+          <Actions code={p.code} href={cta} booking={booking} track={!equipe} />
         </section>
 
         <footer className="rx-foot">

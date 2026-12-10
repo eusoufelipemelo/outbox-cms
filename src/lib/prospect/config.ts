@@ -53,10 +53,18 @@ export const MAX_SEARCHES_PER_MONTH = 800;
 /** Mesma combinação de nicho e cidade só é buscada de novo depois deste intervalo. */
 export const SEARCH_AGAIN_DAYS = 45;
 
-/** Cartões por dia (primeiras mensagens + retornos): 14 na primeira semana (decisão do Felipe), depois 20. */
+/**
+ * Mensagens por dia (primeiras + retornos). Fica em 14: desde 09/12/2026 tudo sai num bloco só, e 20 mensagens
+ * seguidas para números desconhecidos pesam mais no controle de spam do WhatsApp.
+ */
 export function dailyTarget(today: string): number {
-  return today < "2026-12-15" ? 14 : 20;
+  void today;
+  return 14;
 }
+
+/** Bloco diário de envio (pedido do Felipe, 09/12/2026): um aviso só no Telegram, às 8h30, com a tela de envio. */
+export const BLOCK_HOUR = 8;
+export const BLOCK_MINUTE = 30;
 
 /** Janela dos cartões, no horário de Brasília (dias úteis). */
 export const WINDOW_START_HOUR = 9;
