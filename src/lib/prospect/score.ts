@@ -73,7 +73,8 @@ export function findingsFor(p: PlaceData, site: SiteChecks | null, competitors: 
           detail: top
             ? `Vocês têm ${plural(p.reviews, "avaliação", "avaliações")}. ${top.name} tem ${top.reviews}. Quem pesquisa costuma escolher quem tem mais avaliações, e o Google também mostra essas empresas primeiro.`
             : `Vocês têm ${plural(p.reviews, "avaliação", "avaliações")}. Quem pesquisa costuma escolher quem tem mais avaliações, e o Google também mostra essas empresas primeiro.`,
-          short: top ? `vocês têm ${plural(p.reviews, "avaliação", "avaliações")} no Google, e ${top.name} tem ${top.reviews}` : `o perfil tem ${plural(p.reviews, "avaliação", "avaliações")} no Google`,
+          // Sem o nome do concorrente na mensagem (pedido do Felipe, 10/12/2026): citar o colega soa como provocação.
+          short: top ? `vocês têm ${plural(p.reviews, "avaliação", "avaliações")} no Google, e o perfil mais avaliado nessa busca tem ${top.reviews}` : `o perfil tem ${plural(p.reviews, "avaliação", "avaliações")} no Google`,
         }
       : { id: "reviews", ok: true, title: "Boa quantidade de avaliações", detail: `${p.reviews} avaliações no Google.`, short: "" },
   );

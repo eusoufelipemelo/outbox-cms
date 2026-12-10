@@ -16,7 +16,14 @@ export function greeting(d = new Date()): string {
   return h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
 }
 
-const mainProblem = (p: ProspectForMessage) => p.findings.find((f) => !f.ok && f.short)?.short ?? null;
+/** Prospects garimpados antes de 10/12/2026 guardaram a frase com o nome do concorrente: troca pela versão sem nome. */
+const withoutRival = (f: Finding) =>
+  f.id === "reviews" ? f.short.replace(/, e (?!o perfil mais avaliado).+ tem (\d+)$/, ", e o perfil mais avaliado nessa busca tem $1") : f.short;
+
+const mainProblem = (p: ProspectForMessage) => {
+  const f = p.findings.find((x) => !x.ok && x.short);
+  return f ? withoutRival(f) : null;
+};
 
 /**
  * Versão 2 (09/12/2026), depois de 2 dias sem resposta em Santa Cruz: apresentação antes da crítica, sem "responda SAIR"
