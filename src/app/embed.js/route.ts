@@ -101,6 +101,7 @@ const SCRIPT = String.raw`/*! OutBox CMS embed v1 */
     ".obx-sources ol{margin:0;padding-left:1.4em}",
     ".obx-sources a{color:var(--obx-accent);overflow-wrap:anywhere}",
     ".obx-author{display:flex;flex-direction:column;gap:4px;margin-top:32px;padding-top:20px;border-top:1px solid var(--obx-line)}",
+    ".obx-author-photo{width:56px;height:56px;border-radius:50%;object-fit:cover;margin-bottom:6px}",
     ".obx-author strong{font-size:1em}",
     ".obx-author span{font-size:.9em;opacity:.75}",
     ".obx-author p{margin:4px 0 0;font-size:.95em;line-height:1.6;opacity:.85}",
@@ -310,7 +311,9 @@ const SCRIPT = String.raw`/*! OutBox CMS embed v1 */
         : "";
       var ap = p.author_profile;
       var authorBox = ap && ap.name && (ap.credentials || ap.bio)
-        ? '<aside class="obx-author" aria-label="Sobre o autor"><strong>' + esc(ap.name) + "</strong>" +
+        ? '<aside class="obx-author" aria-label="Sobre o autor">' +
+          (safeUrl(ap.photo) ? '<img class="obx-author-photo" src="' + safeUrl(ap.photo) + '" alt="' + esc(ap.name) + '" width="56" height="56" loading="lazy">' : "") +
+          "<strong>" + esc(ap.name) + "</strong>" +
           (ap.credentials ? "<span>" + esc(ap.credentials) + "</span>" : "") +
           (ap.bio ? "<p>" + esc(ap.bio) + "</p>" : "") + "</aside>"
         : "";

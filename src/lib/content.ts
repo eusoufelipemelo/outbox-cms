@@ -12,7 +12,7 @@ import { parseUnits } from "@/lib/units";
 export type PublicCover = { url: string; alt: string } | null;
 
 /** Autor com credenciais (E-E-A-T). `author` (string) continua existindo por compatibilidade. */
-export type AuthorProfile = { name: string; credentials: string | null; bio: string | null };
+export type AuthorProfile = { name: string; credentials: string | null; bio: string | null; photo: string | null };
 
 export interface PostSummary {
   id: string;
@@ -63,12 +63,13 @@ export type ContentClient = Pick<
   | "expert_name"
   | "expert_credentials"
   | "expert_bio"
+  | "expert_photo_url"
   | "units"
 >;
 
 /** Colunas de `clients` para o embed `client:clients(...)`. Nada de dados internos (documento, notas...). */
 export const CONTENT_CLIENT_COLUMNS =
-  "name, logo_url, brand_color, about, services, service_area, address, city, state, phone, whatsapp, opening_hours, social_links, expert_name, expert_credentials, expert_bio, units";
+  "name, logo_url, brand_color, about, services, service_area, address, city, state, phone, whatsapp, opening_hours, social_links, expert_name, expert_credentials, expert_bio, expert_photo_url, units";
 
 /** Dados do site necessários para montar URLs e metadados (sem segredos). */
 export interface ContentSite {
@@ -270,6 +271,7 @@ export function toContentClient(raw: unknown): ContentClient | null {
     expert_name: s(c.expert_name),
     expert_credentials: s(c.expert_credentials),
     expert_bio: s(c.expert_bio),
+    expert_photo_url: s(c.expert_photo_url),
     units: parseUnits(c.units),
   };
 }
@@ -286,7 +288,7 @@ function siteRoot(site: Pick<ContentSite, "url">): string {
 function expertOf(site: Pick<ContentSite, "client">): AuthorProfile | null {
   const c = site.client;
   if (!c?.expert_name) return null;
-  return { name: c.expert_name, credentials: c.expert_credentials, bio: c.expert_bio };
+  return { name: c.expert_name, credentials: c.expert_credentials, bio: c.expert_bio, photo: c.expert_photo_url };
 }
 
 function sameName(a: string, b: string): boolean {
@@ -307,7 +309,7 @@ export function resolveAuthor(
   const name = nonEmpty(postAuthorName, site.default_author)?.trim() ?? null;
   if (!name) return { author: expert, reviewer: null };
   if (expert && sameName(name, expert.name)) return { author: { ...expert, name }, reviewer: null };
-  return { author: { name, credentials: null, bio: null }, reviewer: expert };
+  return { author: { name, credentials: null, bio: null, photo: null }, reviewer: expert };
 }
 
 /** Dados públicos da empresa, para o rodapé/schema do site (GET /api/v1/site). */
@@ -467,6 +469,7 @@ function personNode(site: ContentSite, person: AuthorProfile, worksForOrg: boole
     name: person.name,
     jobTitle: person.credentials,
     description: person.bio,
+    image: person.photo ?? undefined,
     worksFor: worksForOrg ? { "@id": id.organization } : undefined,
   };
 }

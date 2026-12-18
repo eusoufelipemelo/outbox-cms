@@ -56,6 +56,7 @@ export interface Client {
   expert_name: string | null;
   expert_credentials: string | null;
   expert_bio: string | null;
+  expert_photo_url: string | null;
   status: ClientStatus;
   /** Filiais e outras unidades (a matriz fica nos campos de endereço acima). */
   units: ClientUnit[];

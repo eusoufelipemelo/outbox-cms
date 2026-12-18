@@ -54,6 +54,7 @@ export default async function PreviewPage({ params, searchParams }: PageProps<"/
   const isExpert = Boolean(authorName && expertName && normalizeText(authorName) === normalizeText(expertName));
   const credentials = isExpert ? context?.client.expert_credentials?.trim() || null : null;
   const bio = isExpert ? context?.expertBio?.trim() || null : null;
+  const photo = isExpert ? context?.expertPhoto?.trim() || null : null;
   const contentTypeLabel = CONTENT_TYPES.find((t) => t.value === post.contentType)?.label ?? "Artigo";
 
   return (
@@ -244,6 +245,10 @@ export default async function PreviewPage({ params, searchParams }: PageProps<"/
               <h2 id="author-title" className="text-[13px] font-semibold text-muted">
                 Quem escreveu
               </h2>
+              {photo ? (
+                // eslint-disable-next-line @next/next/no-img-element -- foto do especialista, vem do cadastro do cliente
+                <img src={photo} alt="" width={56} height={56} className="mt-3 size-14 rounded-full object-cover ring-1 ring-line" />
+              ) : null}
               <p className="mt-1 text-[15px] font-semibold text-ink">{authorName}</p>
               {credentials ? <p className="text-sm text-muted">{credentials}</p> : null}
               {bio ? <p className="mt-2 font-serif text-[1rem] leading-relaxed text-text">{bio}</p> : null}

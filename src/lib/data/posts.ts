@@ -353,11 +353,12 @@ export interface PreviewData {
     override: DestinationDraft;
     defaultAuthor: string | null;
     expertBio: string | null;
+    expertPhoto: string | null;
   })[];
 }
 
 const PREVIEW_SITE_COLUMNS =
-  "id,name,url,blog_path,platform,status,default_author,client:clients(id,name,brand_color,city,state,expert_name,expert_credentials,expert_bio)";
+  "id,name,url,blog_path,platform,status,default_author,client:clients(id,name,brand_color,city,state,expert_name,expert_credentials,expert_bio,expert_photo_url)";
 
 export async function getPostPreview(id: string): Promise<PreviewData | null> {
   const [{ data: post }, { data: links }, names] = await Promise.all([
@@ -389,6 +390,7 @@ export async function getPostPreview(id: string): Promise<PreviewData | null> {
         override: toDestination(row),
         defaultAuthor: (site.default_author as string | null) ?? null,
         expertBio: (client.expert_bio as string | null) ?? null,
+        expertPhoto: (client.expert_photo_url as string | null) ?? null,
       };
     })
     .filter((s): s is NonNullable<typeof s> => s !== null);

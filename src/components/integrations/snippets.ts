@@ -76,7 +76,7 @@ export function nextLibSnippet(): string {
 const API = process.env.OUTBOX_API_URL!;
 const KEY = process.env.OUTBOX_SITE_KEY!;
 
-export type OutboxAuthor = { name: string; credentials: string | null; bio: string | null };
+export type OutboxAuthor = { name: string; credentials: string | null; bio: string | null; photo: string | null };
 
 export type OutboxPostSummary = {
   id: string;
@@ -262,7 +262,7 @@ export function webhookPayloadSnippet(site: SnippetSite, articleUrl: string): st
       category: "Dicas",
       tags: ["armário", "planejados"],
       author: "Ana Souza",
-      author_profile: { name: "Ana Souza", credentials: "Arquiteta, CAU A12345-6", bio: "…" },
+      author_profile: { name: "Ana Souza", credentials: "Arquiteta, CAU A12345-6", bio: "…", photo: "https://…/ana.jpg" },
       published_at: now,
       updated_at: now,
       reading_minutes: 4,

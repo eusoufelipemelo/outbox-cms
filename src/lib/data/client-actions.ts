@@ -76,6 +76,9 @@ const clientSchema = z.object({
   expert_name: text(120),
   expert_credentials: text(200),
   expert_bio: text(1500),
+  expert_photo_url: text(500).refine((v) => v === null || isHttpUrl(v), {
+    error: "Informe o endereço completo da foto, começando com https://.",
+  }),
   status: z.enum(CLIENT_STATUSES, { error: "Escolha um status válido." }),
   contract_start: date("Confira a data de início do contrato."),
   contract_end: date("Confira a data de término do contrato."),
@@ -157,6 +160,7 @@ export async function saveClient(_prev: ActionResult<{ id: string }> | null, for
     expert_name: str("expert_name"),
     expert_credentials: str("expert_credentials"),
     expert_bio: str("expert_bio"),
+    expert_photo_url: str("expert_photo_url"),
     status: str("status") || "active",
     contract_start: str("contract_start"),
     contract_end: str("contract_end"),

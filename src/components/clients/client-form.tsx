@@ -185,6 +185,9 @@ export function ClientForm({ client }: { client?: Client }) {
   const [logoUrl, setLogoUrl] = useState(client?.logo_url ?? "");
   const [color, setColor] = useState(client?.brand_color ?? "");
   const [pickerOpen, setPickerOpen] = useState(false);
+  // a biblioteca de mídia serve tanto para o logo quanto para a foto do especialista
+  const [pickerFor, setPickerFor] = useState<"logo" | "expert">("logo");
+  const [expertPhoto, setExpertPhoto] = useState(client?.expert_photo_url ?? "");
   const moodRef = useRef<HTMLSelectElement>(null);
   const styleRef = useRef<HTMLTextAreaElement>(null);
   const [suggesting, setSuggesting] = useState(false);
@@ -374,7 +377,14 @@ export function ClientForm({ client }: { client?: Client }) {
                   onChange={(e) => setLogoUrl(e.target.value)}
                   aria-invalid={invalid("logo_url")}
                 />
-                <Button variant="secondary" onClick={() => setPickerOpen(true)} className="justify-center">
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setPickerFor("logo");
+                    setPickerOpen(true);
+                  }}
+                  className="justify-center"
+                >
                   <ImageIcon className="size-4" aria-hidden />
                   Escolher na biblioteca
                 </Button>
@@ -659,6 +669,41 @@ export function ClientForm({ client }: { client?: Client }) {
                 aria-invalid={invalid("expert_bio")}
               />
             </Field>
+            <Field
+              label="Foto do especialista"
+              htmlFor="expert_photo_url"
+              error={err("expert_photo_url")}
+              hint="Aparece no quadro do autor, no fim de cada artigo. Foto de rosto, quadrada, com boa luz."
+              className="sm:col-span-2"
+            >
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                {expertPhoto ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={expertPhoto} alt="" className="size-14 shrink-0 rounded-full object-cover ring-1 ring-line" />
+                ) : null}
+                <Input
+                  id="expert_photo_url"
+                  name="expert_photo_url"
+                  type="url"
+                  inputMode="url"
+                  placeholder="https://"
+                  value={expertPhoto}
+                  onChange={(e) => setExpertPhoto(e.target.value)}
+                  aria-invalid={invalid("expert_photo_url")}
+                />
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setPickerFor("expert");
+                    setPickerOpen(true);
+                  }}
+                  className="justify-center"
+                >
+                  <ImageIcon className="size-4" aria-hidden />
+                  Escolher na biblioteca
+                </Button>
+              </div>
+            </Field>
           </div>
         </Panel>
 
@@ -684,7 +729,8 @@ export function ClientForm({ client }: { client?: Client }) {
         open={pickerOpen}
         onClose={() => setPickerOpen(false)}
         onSelect={(m) => {
-          setLogoUrl(m.url);
+          if (pickerFor === "expert") setExpertPhoto(m.url);
+          else setLogoUrl(m.url);
           setPickerOpen(false);
         }}
         clientId={client?.id}
