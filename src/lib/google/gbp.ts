@@ -86,11 +86,28 @@ export type GbpReview = {
 
 export const STARS: Record<string, number> = { ONE: 1, TWO: 2, THREE: 3, FOUR: 4, FIVE: 5 };
 
+/**
+ * Tira a tradução automática que o Google cola no texto da avaliação (pedido do Felipe, 18/12/2026).
+ * Vem em dois formatos: "original (Translated by Google) tradução" ou "(Translated by Google) tradução (Original) original".
+ */
+export function originalText(text: string | undefined): string | undefined {
+  if (!text) return text;
+  const orig = text.match(/\(Original\)\s*([\s\S]*)$/);
+  if (orig) return orig[1].trim();
+  const cut = text.search(/\s*\(Translated by Google\)/);
+  return cut > 0 ? text.slice(0, cut).trim() : text;
+}
+
 export async function listReviews(account: string, location: string, pageSize = 20): Promise<{ reviews: GbpReview[]; average?: number; total?: number }> {
   const r = await call<{ reviews?: GbpReview[]; averageRating?: number; totalReviewCount?: number }>(
     `https://mybusiness.googleapis.com/v4/${account}/${location}/reviews?pageSize=${pageSize}&orderBy=updateTime%20desc`,
   );
-  return { reviews: r.reviews ?? [], average: r.averageRating, total: r.totalReviewCount };
+  const reviews = (r.reviews ?? []).map((v) => ({
+    ...v,
+    comment: originalText(v.comment),
+    reviewReply: v.reviewReply ? { ...v.reviewReply, comment: originalText(v.reviewReply.comment) } : undefined,
+  }));
+  return { reviews, average: r.averageRating, total: r.totalReviewCount };
 }
 
 export async function replyReview(reviewName: string, comment: string): Promise<void> {
