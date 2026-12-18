@@ -111,7 +111,7 @@ export function LocationCard({ loc, clients, posts }: { loc: GbpLocationRow; cli
           {tab === "reviews" && reviews ? (
             <div>
               <p className="text-sm text-muted">
-                {reviews.total} avaliações{reviews.average ? `, nota ${reviews.average.toFixed(1).replace(".", ",")}` : ""}. Mostrando as mais recentes.
+                {reviews.total} avaliações{reviews.average ? `, nota ${reviews.average.toFixed(1).replace(".", ",")}` : ""}. {(() => { const n = reviews.reviews.filter((x) => !x.reply).length; return n ? `${n} sem resposta, no topo da lista.` : "Todas respondidas."; })()}
               </p>
               <ul className="mt-3 divide-y divide-line">
                 {reviews.reviews.map((r) => (

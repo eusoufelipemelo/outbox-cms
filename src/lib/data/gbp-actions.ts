@@ -88,14 +88,17 @@ export async function loadReviews(locationId: string): Promise<ActionResult<{ re
       data: {
         average: r.average ?? null,
         total: r.total ?? r.reviews.length,
-        reviews: r.reviews.map((v) => ({
-          name: v.name,
-          author: v.reviewer?.displayName ?? "Cliente",
-          stars: STARS[v.starRating ?? ""] ?? 0,
-          comment: v.comment ?? "",
-          date: v.createTime ?? null,
-          reply: v.reviewReply?.comment ?? null,
-        })),
+        // sem resposta primeiro (as antigas também), depois as respondidas; dentro de cada grupo, mais recentes antes
+        reviews: r.reviews
+          .map((v) => ({
+            name: v.name,
+            author: v.reviewer?.displayName ?? "Cliente",
+            stars: STARS[v.starRating ?? ""] ?? 0,
+            comment: v.comment ?? "",
+            date: v.createTime ?? null,
+            reply: v.reviewReply?.comment ?? null,
+          }))
+          .sort((a, b) => Number(a.reply !== null) - Number(b.reply !== null)),
       },
     };
   } catch (err) {

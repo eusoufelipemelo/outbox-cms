@@ -98,16 +98,26 @@ export function originalText(text: string | undefined): string | undefined {
   return cut > 0 ? text.slice(0, cut).trim() : text;
 }
 
-export async function listReviews(account: string, location: string, pageSize = 20): Promise<{ reviews: GbpReview[]; average?: number; total?: number }> {
-  const r = await call<{ reviews?: GbpReview[]; averageRating?: number; totalReviewCount?: number }>(
-    `https://mybusiness.googleapis.com/v4/${account}/${location}/reviews?pageSize=${pageSize}&orderBy=updateTime%20desc`,
-  );
-  const reviews = (r.reviews ?? []).map((v) => ({
+/** Todas as avaliações do perfil (a API entrega no máximo 50 por página; antes o CMS lia só as 20 últimas). */
+export async function listReviews(account: string, location: string): Promise<{ reviews: GbpReview[]; average?: number; total?: number }> {
+  type Page = { reviews?: GbpReview[]; averageRating?: number; totalReviewCount?: number; nextPageToken?: string };
+  const all: GbpReview[] = [];
+  let first: Page | undefined;
+  let token: string | undefined;
+  for (let i = 0; i < 40; i++) {
+    const q = new URLSearchParams({ pageSize: "50", orderBy: "updateTime desc", ...(token ? { pageToken: token } : {}) });
+    const r = await call<Page>(`https://mybusiness.googleapis.com/v4/${account}/${location}/reviews?${q}`);
+    first ??= r;
+    all.push(...(r.reviews ?? []));
+    token = r.nextPageToken;
+    if (!token) break;
+  }
+  const reviews = all.map((v) => ({
     ...v,
     comment: originalText(v.comment),
     reviewReply: v.reviewReply ? { ...v.reviewReply, comment: originalText(v.reviewReply.comment) } : undefined,
   }));
-  return { reviews, average: r.averageRating, total: r.totalReviewCount };
+  return { reviews, average: first?.averageRating, total: first?.totalReviewCount };
 }
 
 export async function replyReview(reviewName: string, comment: string): Promise<void> {
