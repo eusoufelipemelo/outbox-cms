@@ -116,7 +116,9 @@ export async function suggestReply(locationId: string, review: { author: string;
       z.object({ reply: z.string().describe("Resposta pública à avaliação, em português do Brasil, 2 a 4 frases.") }),
       {
         system: `Você responde avaliações do Google em nome de ${c?.name ?? loc.title}${c?.segment ? ` (${c.segment})` : ""}. ${c?.tone_of_voice ? `Tom de voz: ${c.tone_of_voice}.` : "Tom cordial e profissional."}
-Regras: agradeça pelo nome, responda ao que a pessoa disse, sem promessas que a empresa não pode cumprir, sem dados pessoais, sem links. Em avaliação negativa: reconheça, peça desculpas sem se justificar demais e convide para resolver por contato direto. Não use emojis.`,
+Regras: agradeça pelo nome, responda ao que a pessoa disse, sem promessas que a empresa não pode cumprir, sem dados pessoais, sem links. Em avaliação negativa: reconheça, peça desculpas sem se justificar demais e convide para resolver por contato direto. Não use emojis.
+Quem fala é a empresa, no plural ("ficamos felizes"). Agradeça sempre com "obrigado" ("muito obrigado"), nunca "obrigada", mesmo que a pessoa avaliada seja mulher.
+Só use a palavra "projeto" se a própria avaliação falar em projeto ou se a empresa trabalha com projetos sob medida (móveis planejados, marcenaria, arquitetura, reforma). Para loja, comércio ou serviço, fale em atendimento, produtos, compra ou visita.`,
         user: `Avaliação de ${review.author}, ${review.stars} estrela(s):\n"${review.comment || "(sem texto)"}"\n\nEscreva a resposta.`,
       },
       { maxTokens: 800, timeoutMs: 60_000, effort: "low", task: "apoio" },
