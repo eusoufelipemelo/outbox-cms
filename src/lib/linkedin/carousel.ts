@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/supabase/admin";
+import { findCorrupted } from "@/lib/ai/corrupted";
 import { pick } from "@/lib/settings-store";
 import { loadSettings } from "@/lib/settings";
 import { createDocumentPost, hashtag, LinkedInError, littleText, postUrl, uploadDocument } from "./api";
@@ -46,6 +47,8 @@ export async function publishCarouselToLinkedIn(
   const { data } = await db().from("ig_posts").select("id, client_id, kind, slides, caption").eq("id", igPostId).maybeSingle();
   const row = data as { id: string; client_id: string; kind: string; slides: { url: string; title?: string }[]; caption: string | null } | null;
   if (!row) return { sent: 0, message: "Post não encontrado." };
+  const bad = findCorrupted({ caption: row.caption, slides: row.slides });
+  if (bad) return { sent: 0, message: `Texto corrompido (${bad.why}) neste carrossel. Nada foi publicado na LinkedIn.` };
   if (row.kind !== "carousel" || !row.slides.length) return { sent: 0, message: "Só carrossel vai para a LinkedIn." };
 
   type Dest = { author: string; label: string; pageId?: string };

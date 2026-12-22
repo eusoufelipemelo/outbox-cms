@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { generate } from "@/lib/ai/server";
+import { findCorrupted } from "@/lib/ai/corrupted";
 import { db } from "@/lib/supabase/admin";
 import { upload } from "@/lib/instagram/compose";
 import { bookPhoto, makeCoverImage, makeSupportImage, renderSpec, showContext, slideLabel } from "./compose";
@@ -64,6 +65,7 @@ Pedido do Felipe: ${instruction}`,
     },
     { maxTokens: 1500, timeoutMs: 90_000, effort: "low", task: "programa" },
   );
+  if (findCorrupted(out)) throw new Error("A IA devolveu um texto corrompido. A lâmina não mudou; tente de novo.");
   const keep = (v: string) => (v?.trim() ? v.trim() : undefined);
   const curScale = spec.scale ?? 1;
   const curZoom = spec.zoom ?? 1;

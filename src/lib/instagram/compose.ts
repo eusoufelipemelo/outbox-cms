@@ -3,6 +3,7 @@ import { z } from "zod";
 import { db } from "@/lib/supabase/admin";
 import { generate } from "@/lib/ai/server";
 import { plainText } from "@/lib/ai/sanitize";
+import { findCorrupted } from "@/lib/ai/corrupted";
 import { putImage } from "@/lib/storage";
 import { coverSlide, contentSlide, ctaSlide, photoData, storyFrame, type Brand } from "./art";
 import { slidePhotos } from "./photos";
@@ -163,6 +164,12 @@ export async function publishIgPost(igPostId: string): Promise<{ ok: boolean; me
   if (!data) return { ok: false, message: "Rascunho não encontrado." };
   const row = data as { id: string; client_id: string; kind: string; slides: { url: string; video?: string | null }[]; caption: string | null; status: string; source: string | null };
   if (row.status === "published") return { ok: false, message: "Este post já foi publicado." };
+  // última barreira antes de ir ao ar: texto quebrado pela IA na legenda ou em qualquer lâmina
+  const bad = findCorrupted({ legenda: row.caption, slides: row.slides });
+  if (bad) {
+    console.warn(`[instagram] ${row.id} barrado: ${bad.path}, ${bad.why}: ${JSON.stringify(bad.text)}`);
+    return { ok: false, message: `Texto corrompido (${bad.why}) ${bad.path === "legenda" ? "na legenda" : `na lâmina ${Number(bad.path.split(".")[1]) + 1}`}. O post não foi publicado.` };
+  }
   const acc = await igAccount(row.client_id);
   if (!acc) return { ok: false, message: "Este cliente ainda não conectou o Instagram." };
 

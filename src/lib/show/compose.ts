@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { db } from "@/lib/supabase/admin";
 import { generate } from "@/lib/ai/server";
+import { findCorrupted } from "@/lib/ai/corrupted";
 import { generateImage, imagesEnabled } from "@/lib/ai/image";
 import { pick } from "@/lib/settings-store";
 import { loadSettings } from "@/lib/settings";
@@ -184,7 +185,19 @@ function repeats(p: PostDraft): boolean {
   return false;
 }
 
-async function writePost(program: Program, ctx: ShowContext, news: NewsItem[], used: string[], strict: boolean, repeat = false): Promise<PostDraft> {
+/** A IA às vezes "quebra" no meio da resposta: reescreve, e se insistir não deixa nada sair. */
+const WRITE_ATTEMPTS = 3;
+async function writePost(...args: Parameters<typeof askPost>): Promise<PostDraft> {
+  for (let attempt = 1; attempt <= WRITE_ATTEMPTS; attempt++) {
+    const draft = await askPost(...args);
+    const bad = findCorrupted(draft);
+    if (!bad) return draft;
+    console.warn(`[programa] texto corrompido (tentativa ${attempt}) em ${bad.path}, ${bad.why}: ${JSON.stringify(bad.text)}`);
+  }
+  throw new Error(`A IA devolveu texto corrompido ${WRITE_ATTEMPTS} vezes seguidas.`);
+}
+
+async function askPost(program: Program, ctx: ShowContext, news: NewsItem[], used: string[], strict: boolean, repeat = false): Promise<PostDraft> {
   const max = Math.min(program.slides[1], IG_CAROUSEL_MAX - 2);
   const min = Math.min(program.slides[0], max);
   return generate(
@@ -473,7 +486,7 @@ export function showSettings(): { enabled: boolean; hour: number } {
   return { enabled: pick("show_enabled") === "on", hour: Number.isFinite(hour) && hour >= 0 && hour <= 23 ? Math.floor(hour) : 12 };
 }
 
-const flag = globalThis as typeof globalThis & { __showBusy?: boolean };
+const flag = globalThis as typeof globalThis & { __showBusy?: boolean; /** Horário (ISO) do programa que falhou e já foi avisado no Telegram. */ __showFailed?: string };
 
 /** Ciclo de 5 min: faltando até 1 hora para o horário e sem post do dia, gera e manda para o veto. */
 export async function prepareShow(now = new Date()): Promise<string | null> {
@@ -482,6 +495,14 @@ export async function prepareShow(now = new Date()): Promise<string | null> {
   if (!cfg.enabled || flag.__showBusy) return null;
   const slot = slotFor(now, cfg.hour);
   const opens = slot.getTime() - VETO_MINUTES * 60_000;
+  const hh = `${String(cfg.hour).padStart(2, "0")}h`;
+  // passou do horário e o post não ficou pronto: avisa uma vez, em vez de o dia passar em silêncio
+  if (now.getTime() > slot.getTime() && flag.__showFailed === slot.toISOString()) {
+    flag.__showFailed = undefined;
+    const { data: made } = await db().from("ig_posts").select("id").eq("source", "show").gte("created_at", new Date(opens).toISOString()).limit(1);
+    if (!made?.length) await avisarPrograma(`⚠️ O post do programa de hoje NÃO saiu: não consegui gerar um texto e imagens bons até as ${hh}. Nada foi publicado.`);
+    return null;
+  }
   if (now.getTime() < opens || now.getTime() > slot.getTime()) return null;
 
   const { data: existing } = await db().from("ig_posts").select("id").eq("source", "show").eq("scheduled_at", slot.toISOString()).limit(1);
@@ -489,11 +510,18 @@ export async function prepareShow(now = new Date()): Promise<string | null> {
 
   flag.__showBusy = true;
   try {
-    const post = await createShowPost({ status: "awaiting", scheduledAt: slot });
+    // só a geração entra aqui: se falhar depois (aviso no Telegram), o post já existe e sai no horário
+    const post = await createShowPost({ status: "awaiting", scheduledAt: slot }).catch(async (err) => {
+      if (flag.__showFailed !== slot.toISOString()) {
+        flag.__showFailed = slot.toISOString();
+        const msg = err instanceof Error ? err.message : "erro desconhecido";
+        await avisarPrograma(`⏳ O post do programa de hoje ainda não ficou pronto.\n${msg.slice(0, 300)}\n\nNada foi publicado. Vou tentar de novo a cada 5 minutos até as ${hh}.`);
+      }
+      throw err;
+    });
     const ctx = await showContext().catch(() => null);
     if (ctx?.chatId && telegramEnabled()) {
       await sendMediaGroup(ctx.chatId, post.media.slice(0, 10));
-      const hh = `${String(cfg.hour).padStart(2, "0")}h`;
       await sendMessage(
         ctx.chatId,
         `<b>${post.program.name}</b> de hoje vai ao ar às ${hh} sozinho.\n\nSe quiser barrar, toque em Cancelar até lá. Se estiver tudo certo, não precisa fazer nada.`,
@@ -543,7 +571,7 @@ export async function publishDueShow(now = new Date()): Promise<number> {
     // falhas que voltam antes de chegar ao Instagram (ex.: conta desconectada) deixam o post "aguardando":
     // marca como falhou para o ciclo de 60 s não pegar de novo
     await db().from("ig_posts").update({ status: "failed", error: msg.slice(0, 500) }).eq("id", row.id).eq("status", "awaiting");
-    const semRepetir = /recusou|autoriza|conectou|já foi publicado|já está sendo/i.test(msg);
+    const semRepetir = /recusou|autoriza|conectou|já foi publicado|já está sendo|corrompido/i.test(msg);
     if (segunda || semRepetir) {
       await avisarPrograma(`⚠️ O post do programa NÃO foi publicado.\n${msg}\n\nNada mais será tentado sozinho. Dá para publicar pelo "Publicar agora" no CMS quando quiser.`);
       continue;
