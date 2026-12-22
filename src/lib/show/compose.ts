@@ -13,6 +13,7 @@ import { latestAiNews, POLITICAL, type NewsItem } from "./news";
 import { programById, programFor, type Program } from "./programs";
 import { avatarData, editorialClosing, editorialCover, editorialSlide, EDITORIAL_COVER, EDITORIAL_IMAGE, PORTRAIT_COVER, fitJpeg, photoData, tweetJpeg, tweetSlide, TWEET_IMAGE, zoomedData, type Author } from "./art";
 import { IG_CAROUSEL_MAX, type SlideSpec } from "./spec";
+import { completeDraft } from "./complete";
 import { deliverPreviews, hasShowPost, RELEASED_BY_HAND } from "./preview";
 
 /**
@@ -192,7 +193,11 @@ async function writePost(...args: Parameters<typeof askPost>): Promise<PostDraft
   for (let attempt = 1; attempt <= WRITE_ATTEMPTS; attempt++) {
     const draft = await askPost(...args);
     const bad = findCorrupted(draft);
-    if (!bad) return draft;
+    if (!bad) {
+      const [program, ctx] = args;
+      const isCapa = program.format === "capa";
+      return completeDraft(draft, { headline: isCapa || Boolean(ctx.photoCover), coverObject: isCapa && !ctx.photoCover }, program.name);
+    }
     console.warn(`[programa] texto corrompido (tentativa ${attempt}) em ${bad.path}, ${bad.why}: ${JSON.stringify(bad.text)}`);
   }
   throw new Error(`A IA devolveu texto corrompido ${WRITE_ATTEMPTS} vezes seguidas.`);
