@@ -11,7 +11,7 @@ import { publishIgPost, upload } from "@/lib/instagram/compose";
 import { igAccount } from "@/lib/instagram/oauth";
 import { latestAiNews, POLITICAL, type NewsItem } from "./news";
 import { programById, programFor, type Program } from "./programs";
-import { avatarData, editorialClosing, editorialCover, editorialSlide, EDITORIAL_COVER, EDITORIAL_IMAGE, fitJpeg, photoData, tweetJpeg, tweetSlide, TWEET_IMAGE, zoomedData, type Author } from "./art";
+import { avatarData, editorialClosing, editorialCover, editorialSlide, EDITORIAL_COVER, EDITORIAL_IMAGE, PORTRAIT_COVER, fitJpeg, photoData, tweetJpeg, tweetSlide, TWEET_IMAGE, zoomedData, type Author } from "./art";
 import { IG_CAROUSEL_MAX, type SlideSpec } from "./spec";
 import { deliverPreviews, hasShowPost, RELEASED_BY_HAND } from "./preview";
 
@@ -33,7 +33,7 @@ const MEME_IMAGE_STYLE =
   " Playful, original 3D cartoon illustration with expressive characters, bright clean background, soft studio light, a touch of orange (#F15532)." +
   " Funny but tasteful. No text, letters, speech bubbles, logos or real people.";
 
-export type ShowContext = { clientId: string; author: Author; chatId: string | null };
+export type ShowContext = { clientId: string; author: Author; chatId: string | null; /** A capa de hoje é a foto do Felipe com a manchete (também nos dias de tweet). */ photoCover?: boolean };
 
 /** Cliente OutBox, conta do Instagram conectada e o autor dos posts (foto e nome do Felipe). */
 export async function showContext(): Promise<ShowContext> {
@@ -222,7 +222,7 @@ Português do Brasil correto.`,
       user: `Quadro de hoje: ${program.name}
 O que o quadro faz: ${program.brief}
 Quantidade de lâminas de conteúdo: ${min === max ? `exatamente ${max}` : `${min} a ${max}`} (fora a capa e o fechamento). Cada uma com uma informação nova.
-Formato de hoje: ${program.format === "capa" ? "EDITORIAL (capa com foto e manchete gigante; lâminas com título laranja, texto curto e a frase de impacto em laranja). Capriche na manchete e nos títulos. O campo cover não é usado" : "TWEET (a capa é o campo cover; manchete e títulos não aparecem)"}.
+Formato de hoje: ${program.format === "capa" ? "EDITORIAL (capa com foto e manchete gigante; lâminas com título laranja, texto curto e a frase de impacto em laranja). Capriche na manchete e nos títulos. O campo cover não é usado" : ctx.photoCover ? "TWEET com capa de foto (a capa é uma foto do Felipe com a manchete gigante, campo headline; depois vêm as lâminas em formato tweet). Capriche na manchete: ela é o gancho. O campo cover não é usado e os títulos não aparecem" : "TWEET (a capa é o campo cover; manchete e títulos não aparecem)"}.
 Frase de fechamento sugerida: ${program.closing}
 Evite repetir estes posts recentes: ${used.join(" | ") || "nenhum"}
 ${program.news ? `\nNotícias de IA das últimas horas (use só estas):\n${newsBlock(news)}` : ""}
@@ -237,9 +237,10 @@ Escreva o carrossel.`,
  * Book fotográfico do Felipe: fotos na Mídia do cliente OutBox com "book felipe" na descrição.
  * Cada fechamento usa uma diferente, evitando as usadas nos últimos posts. Sem book, usa a foto do perfil.
  */
-export async function bookPhoto(clientId: string, avoid: string[] = []): Promise<{ id: string; url: string; data: string } | null> {
-  const { data } = await db().from("media").select("id, url").eq("client_id", clientId).ilike("alt", "%book felipe%").limit(200);
-  const all = (data ?? []) as { id: string; url: string }[];
+export async function bookPhoto(clientId: string, avoid: string[] = [], forCover = false): Promise<{ id: string; url: string; data: string } | null> {
+  const { data } = await db().from("media").select("id, url, alt").eq("client_id", clientId).ilike("alt", "%book felipe%").limit(200);
+  // na capa o rosto precisa aparecer grande: a foto em reunião fica só para o fechamento
+  const all = ((data ?? []) as { id: string; url: string; alt: string }[]).filter((m) => !forCover || !/reuni[aã]o/i.test(m.alt));
   if (!all.length) return null;
   const { data: recent } = await db().from("ig_posts").select("slides").eq("client_id", clientId).eq("source", "show").order("created_at", { ascending: false }).limit(Math.min(10, Math.max(1, all.length - 1)));
   const used = new Set(((recent ?? []) as { slides: { photo_id?: string }[] }[]).flatMap((r) => r.slides.map((sl) => sl.photo_id).filter(Boolean) as string[]));
@@ -249,6 +250,20 @@ export async function bookPhoto(clientId: string, avoid: string[] = []): Promise
   const chosen = pickFrom[Math.floor(Math.random() * pickFrom.length)];
   const img = await photoData(chosen.url);
   return img ? { id: chosen.id, url: chosen.url, data: img } : null;
+}
+
+/** Teste pedido pelo Felipe em 21/12/2026: a foto dele na capa dos próximos 6 posts. Depois volta sozinho à capa de objeto. */
+const PHOTO_COVER_TEST = { since: "2026-12-21T00:00:00-03:00", posts: 6 };
+
+/** Ainda faltam posts do teste? Só contam os que foram ao ar (cancelado e rascunho não gastam a vez). */
+async function photoCoverDue(clientId: string): Promise<boolean> {
+  const { data, error } = await db().from("ig_posts").select("slides").eq("client_id", clientId).eq("source", "show").eq("status", "published").gte("created_at", new Date(PHOTO_COVER_TEST.since).toISOString()).limit(60);
+  if (error) {
+    console.warn("[programa] não deu para contar as capas com foto:", error.message);
+    return false;
+  }
+  const done = (data as { slides: { spec?: SlideSpec }[] }[]).filter((r) => r.slides?.[0]?.spec?.kind === "cover" && r.slides[0].spec.portrait).length;
+  return done < PHOTO_COVER_TEST.posts;
 }
 
 const CLOSING_CTA = "Quer ajuda com IA, site ou Google? Link na bio.";
@@ -282,7 +297,13 @@ export async function renderSpec(spec: SlideSpec, author: Author): Promise<Buffe
   const zoom = spec.zoom ?? 1;
   switch (spec.kind) {
     case "cover":
-      return editorialCover(author, { headline: spec.headline, kicker: spec.kicker, image: await zoomedData(spec.image, EDITORIAL_COVER.width, EDITORIAL_COVER.height, zoom), scale: spec.scale });
+      return editorialCover(author, {
+        headline: spec.headline,
+        kicker: spec.kicker,
+        image: spec.portrait ? await zoomedData(spec.image, PORTRAIT_COVER.width, PORTRAIT_COVER.height, zoom, "top") : await zoomedData(spec.image, EDITORIAL_COVER.width, EDITORIAL_COVER.height, zoom),
+        scale: spec.scale,
+        portrait: spec.portrait,
+      });
     case "editorial":
       return editorialSlide(
         { title: spec.title, text: spec.text, highlight: spec.highlight, image: await zoomedData(spec.image, EDITORIAL_IMAGE.width * 2, EDITORIAL_IMAGE.height * 2, zoom), scale: spec.scale },
@@ -316,7 +337,9 @@ export function slideLabel(spec: SlideSpec, programName: string, i: number): { t
 export async function createShowPost(input: { program?: Program; status: "draft" | "awaiting"; scheduledAt?: Date | null }): Promise<{ id: string; urls: string[]; media: string[]; title: string; program: Program }> {
   await loadSettings();
   const program = input.program ?? programFor(new Date());
-  const ctx = await showContext();
+  const base = await showContext();
+  const coverPhoto = (await photoCoverDue(base.clientId)) ? await bookPhoto(base.clientId, [], true).catch(() => null) : null;
+  const ctx: ShowContext = { ...base, photoCover: Boolean(coverPhoto) };
   if (!imagesEnabled()) throw new Error("Geração de imagens desligada (Painel admin → Imagens).");
 
   let news: NewsItem[] = [];
@@ -351,9 +374,10 @@ export async function createShowPost(input: { program?: Program; status: "draft"
   const look: "show" | "meme" = program.id === "meme" ? "meme" : "show";
   // nunca passa de 10 itens (limite da API do Instagram): capa + conteúdo + fechamento
   // Regra do Felipe: sempre 10 lâminas. Capa: capa + 8 + fechamento. Tweet: 9 + fechamento.
-  const room = isCapa ? IG_CAROUSEL_MAX - 2 : IG_CAROUSEL_MAX - 1;
+  const comCapa = isCapa || Boolean(coverPhoto);
+  const room = comCapa ? IG_CAROUSEL_MAX - 2 : IG_CAROUSEL_MAX - 1;
   const montar = (d: PostDraft) =>
-    (isCapa ? d.slides.slice(0, room) : [d.cover, ...d.slides].slice(0, room))
+    (comCapa ? d.slides.slice(0, room) : [d.cover, ...d.slides].slice(0, room))
       // só entra lâmina com texto de verdade (nada de lâmina com um "?" solto)
       .map((sl) => ({ sl, t: slideText(sl, program.name) }))
       .filter(({ t }) => meaningful(t.text));
@@ -380,7 +404,7 @@ export async function createShowPost(input: { program?: Program; status: "draft"
       images[i] = await makeSupportImage(ctx.clientId, sl.image_prompt, ctx.author.name, look, isCapa);
     });
   });
-  if (isCapa) {
+  if (isCapa && !coverPhoto) {
     jobs.unshift(async () => {
       coverImage = await makeCoverImage(ctx.clientId, out.cover_image_prompt, ctx.author.name);
     });
@@ -403,12 +427,16 @@ export async function createShowPost(input: { program?: Program; status: "draft"
     .replace(/^["“]/, "");
   if (!out.headline?.trim()) console.warn("[programa] manchete veio vazia; usando a reserva:", headline);
   const firstSource = out.sources.map((u) => news.find((n) => n.link === u)?.source).find(Boolean);
-  const book = isCapa ? await bookPhoto(ctx.clientId).catch(() => null) : null;
+  const book = isCapa ? await bookPhoto(ctx.clientId, coverPhoto ? [coverPhoto.id] : []).catch(() => null) : null;
+  const kicker = firstSource ? `${program.name} | Fonte: ${firstSource}` : program.name;
+  const coverSpec: SlideSpec = coverPhoto
+    ? { kind: "cover", headline, kicker, image: coverPhoto.url, portrait: true, photoId: coverPhoto.id, prompt: out.cover_image_prompt }
+    : { kind: "cover", headline, kicker, image: coverImage, prompt: out.cover_image_prompt };
 
   let specs: SlideSpec[];
   if (isCapa) {
     specs = [
-      { kind: "cover", headline, kicker: firstSource ? `${program.name} | Fonte: ${firstSource}` : program.name, image: coverImage, prompt: out.cover_image_prompt },
+      coverSpec,
       ...slides.map(({ sl, t }, i): SlideSpec => ({
         kind: "editorial",
         title: clean(sl.title, 70).replace(/[.]+$/, ""),
@@ -422,9 +450,12 @@ export async function createShowPost(input: { program?: Program; status: "draft"
       { kind: "closing", text: closingText, cta: CLOSING_CTA, photo: book?.url ?? null, photoId: book?.id ?? null },
     ];
   } else {
-    const total = slides.length + 1;
+    // com a foto na capa, os tweets começam na lâmina 2
+    const antes = coverPhoto ? 1 : 0;
+    const total = slides.length + 1 + antes;
     specs = [
-      ...slides.map(({ sl, t }, i): SlideSpec => ({ kind: "tweet", text: t.text, bold: t.bold, image: images[i], prompt: sl.image_prompt, program: program.name, look, index: i + 1, total })),
+      ...(coverPhoto ? [coverSpec] : []),
+      ...slides.map(({ sl, t }, i): SlideSpec => ({ kind: "tweet", text: t.text, bold: t.bold, image: images[i], prompt: sl.image_prompt, program: program.name, look, index: i + 1 + antes, total })),
       { kind: "tweet", text: closingText, bold: `Segue @${ctx.author.handle}`, image: null, program: program.name, look, index: total, total },
     ];
   }
@@ -450,7 +481,7 @@ export async function createShowPost(input: { program?: Program; status: "draft"
     url: urls[i],
     ...slideLabel(spec, program.name, i),
     spec,
-    ...(spec.kind === "closing" && spec.photoId ? { photo_id: spec.photoId } : {}),
+    ...((spec.kind === "closing" || spec.kind === "cover") && spec.photoId ? { photo_id: spec.photoId } : {}),
   }));
 
   const { data, error } = await db()

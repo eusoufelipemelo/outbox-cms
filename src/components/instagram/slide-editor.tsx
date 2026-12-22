@@ -65,6 +65,9 @@ export function SlideEditor({
             value: "new",
             label: hasImage ? "Gerar outra foto" : "Gerar uma foto",
           },
+          ...(spec.kind === "cover" && spec.portrait
+            ? [{ value: "book" as const, label: "Trocar por outra foto do book" }]
+            : []),
           ...(hasImage && spec.kind !== "cover"
             ? [{ value: "remove" as const, label: "Tirar a foto" }]
             : []),

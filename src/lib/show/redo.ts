@@ -43,7 +43,7 @@ const askSchema = z.object({
   new_image: z.boolean().describe("true só se o pedido exige uma foto diferente (outra cena, outro objeto). Para só aumentar ou aproximar, use image_zoom."),
   image_prompt: z.string().describe("Se new_image: a cena da foto nova em inglês, 1 frase concreta, sem nomes de pessoas, marcas ou textos escritos. Senão, vazio."),
   remove_image: z.boolean().describe("true só se o pedido é tirar a foto da lâmina."),
-  new_book_photo: z.boolean().describe("Fechamento: true se o pedido é trocar a foto do Felipe por outra."),
+  new_book_photo: z.boolean().describe("Fechamento, ou capa com portrait true: true se o pedido é trocar a foto do Felipe por outra foto dele (nesse caso new_image fica false)."),
   summary: z.string().describe("Uma frase curta em português dizendo o que foi feito."),
 });
 
@@ -139,19 +139,21 @@ export async function redoShowSlide(postId: string, index: number, input: SlideP
       break;
   }
 
-  if (next.kind !== "closing") {
+  const own = next.kind === "closing" || (next.kind === "cover" && next.portrait);
+  if (own && patch.newPhoto) {
+    const avoid = [(next as { photoId?: string | null }).photoId, ...row.slides.map((s) => s.photo_id)].filter(Boolean) as string[];
+    const book = await bookPhoto(row.client_id, avoid, next.kind === "cover");
+    if (!book) throw new Error("Não há outra foto do book na Mídia (descrição com \"book felipe\").");
+    if (next.kind === "closing") next = { ...next, photo: book.url, photoId: book.id };
+    else if (next.kind === "cover") next = { ...next, image: book.url, photoId: book.id };
+  } else if (next.kind !== "closing") {
     if (patch.removeImage && next.kind !== "cover") next = { ...next, image: null };
     else if (patch.newImage) {
       const scene = tidy(patch.imagePrompt, 400) || next.prompt || ("title" in next ? next.title : next.kind === "cover" ? next.headline : next.text);
       const look = next.kind === "tweet" ? next.look : "show";
       const url = next.kind === "cover" ? await makeCoverImage(row.client_id, scene, ctx.author.name) : await makeSupportImage(row.client_id, scene, ctx.author.name, look, next.kind === "editorial");
-      next = { ...next, image: url, prompt: scene };
+      next = next.kind === "cover" ? { ...next, image: url, prompt: scene, portrait: false, photoId: null } : { ...next, image: url, prompt: scene };
     }
-  } else if (patch.newPhoto) {
-    const avoid = [next.photoId, ...row.slides.map((s) => s.photo_id)].filter(Boolean) as string[];
-    const book = await bookPhoto(row.client_id, avoid);
-    if (!book) throw new Error("Não há outra foto do book na Mídia (descrição com \"book felipe\").");
-    next = { ...next, photo: book.url, photoId: book.id };
   }
 
   if (patch.scale) next = { ...next, scale: patch.scale };
@@ -176,7 +178,7 @@ export async function redoShowSlide(postId: string, index: number, input: SlideP
     video,
     ...slideLabel(next, programName, index),
     spec: next,
-    ...(next.kind === "closing" && next.photoId ? { photo_id: next.photoId } : {}),
+    ...((next.kind === "closing" || next.kind === "cover") && next.photoId ? { photo_id: next.photoId } : {}),
   };
   const { error } = await db().from("ig_posts").update({ slides, error: null }).eq("id", postId);
   if (error) throw new Error("Não foi possível salvar a lâmina nova.");

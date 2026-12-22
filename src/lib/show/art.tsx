@@ -147,6 +147,8 @@ export async function avatarData(url: string | null): Promise<string | null> {
 const DARK = "#141518";
 const LIGHT = "#f6f5f2";
 export const EDITORIAL_COVER = { width: W, height: 860 };
+/** Capa com a foto do Felipe: ocupa a lâmina inteira, alinhada pelo topo (o rosto fica acima da manchete). */
+export const PORTRAIT_COVER = { width: W, height: H };
 export const EDITORIAL_IMAGE = { width: W - PAD * 2, height: 520 };
 
 function coverHeadSize(chars: number): number {
@@ -165,12 +167,14 @@ function Signature({ name, color }: { name: string; color: string }) {
 }
 
 /** Capa: foto em cima que se dissolve no escuro, manchete centralizada e a linha laranja (quadro e fonte). */
-export function editorialCover(author: Author, input: { headline: string; kicker: string; image: string | null; scale?: number }): Promise<Buffer> {
+export function editorialCover(author: Author, input: { headline: string; kicker: string; image: string | null; scale?: number; portrait?: boolean }): Promise<Buffer> {
+  const box = input.portrait ? PORTRAIT_COVER : EDITORIAL_COVER;
+  const fade = input.portrait ? "rgba(20,21,24,0) 40%, rgba(20,21,24,0.82) 60%" : "rgba(20,21,24,0) 38%, rgba(20,21,24,0.85) 58%";
   const size = Math.round(coverHeadSize(input.headline.length) * (input.scale ?? 1));
   return render(
     <div style={{ width: W, height: H, display: "flex", flexDirection: "column", background: DARK, fontFamily: "Archivo", position: "relative" }}>
       {input.image ? (
-        <img src={input.image} width={EDITORIAL_COVER.width} height={EDITORIAL_COVER.height} alt="" style={{ position: "absolute", top: 0, left: 0, objectFit: "cover" }} />
+        <img src={input.image} width={box.width} height={box.height} alt="" style={{ position: "absolute", top: 0, left: 0, objectFit: "cover" }} />
       ) : null}
       <div
         style={{
@@ -180,7 +184,7 @@ export function editorialCover(author: Author, input: { headline: string; kicker
           width: W,
           height: H,
           display: "flex",
-          backgroundImage: `linear-gradient(180deg, rgba(20,21,24,0) 0%, rgba(20,21,24,0) 38%, rgba(20,21,24,0.85) 58%, ${DARK} 68%)`,
+          backgroundImage: `linear-gradient(180deg, rgba(20,21,24,0) 0%, ${fade}, ${DARK} ${input.portrait ? 74 : 68}%)`,
         }}
       />
       <div style={{ position: "absolute", left: PAD, right: PAD, bottom: 70, display: "flex", flexDirection: "column", alignItems: "center" }}>
@@ -348,7 +352,7 @@ export async function urlData(url: string | null | undefined): Promise<string | 
  * Foto recortada no tamanho pedido com aproximação (`zoom` > 1 deixa a pessoa ou o objeto maior),
  * puxando o recorte um pouco para cima para não cortar a cabeça.
  */
-export async function zoomedData(url: string | null | undefined, width: number, height: number, zoom = 1): Promise<string | null> {
+export async function zoomedData(url: string | null | undefined, width: number, height: number, zoom = 1, anchor: "attention" | "top" = "attention"): Promise<string | null> {
   if (!url) return null;
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(20_000) });
@@ -358,8 +362,8 @@ export async function zoomedData(url: string | null | undefined, width: number, 
     const bw = Math.round(width * z);
     const bh = Math.round(height * z);
     const buf = await sharp(bytes)
-      .resize(bw, bh, { fit: "cover", position: "attention" })
-      .extract({ left: Math.round((bw - width) / 2), top: Math.round((bh - height) * 0.3), width, height })
+      .resize(bw, bh, { fit: "cover", position: anchor })
+      .extract({ left: Math.round((bw - width) / 2), top: Math.round((bh - height) * (anchor === "top" ? 0.1 : 0.3)), width, height })
       .jpeg({ quality: 88 })
       .toBuffer();
     return `data:image/jpeg;base64,${buf.toString("base64")}`;

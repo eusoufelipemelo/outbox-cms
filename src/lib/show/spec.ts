@@ -8,7 +8,7 @@ export type SlideTweaks = { scale?: number; zoom?: number; /** Legado: lâminas 
 
 export type SlideSpec = SlideTweaks &
   (
-  | { kind: "cover"; headline: string; kicker: string; image: string | null; prompt?: string }
+  | { kind: "cover"; headline: string; kicker: string; image: string | null; prompt?: string; /** Foto do Felipe (book) na lâmina inteira, em vez do objeto gerado pela IA. */ portrait?: boolean; photoId?: string | null }
   | { kind: "editorial"; title: string; text: string; highlight: string; image: string | null; prompt?: string; dark: boolean; imageFirst: boolean }
   | { kind: "closing"; text: string; cta: string; photo: string | null; photoId?: string | null }
   | { kind: "tweet"; text: string; bold: string; image: string | null; prompt?: string; program: string; look: "show" | "meme"; index: number; total: number });
