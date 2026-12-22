@@ -6,13 +6,14 @@ import { findCorrupted } from "@/lib/ai/corrupted";
 import { generateImage, imagesEnabled } from "@/lib/ai/image";
 import { pick } from "@/lib/settings-store";
 import { loadSettings } from "@/lib/settings";
-import { sendMediaGroup, sendMessage, telegramEnabled } from "@/lib/automation/telegram";
+import { sendMessage, telegramEnabled } from "@/lib/automation/telegram";
 import { publishIgPost, upload } from "@/lib/instagram/compose";
 import { igAccount } from "@/lib/instagram/oauth";
 import { latestAiNews, POLITICAL, type NewsItem } from "./news";
 import { programById, programFor, type Program } from "./programs";
 import { avatarData, editorialClosing, editorialCover, editorialSlide, EDITORIAL_COVER, EDITORIAL_IMAGE, fitJpeg, photoData, tweetJpeg, tweetSlide, TWEET_IMAGE, zoomedData, type Author } from "./art";
 import { IG_CAROUSEL_MAX, type SlideSpec } from "./spec";
+import { deliverPreviews, hasShowPost, RELEASED_BY_HAND } from "./preview";
 
 /**
  * Programa diário do Instagram da OutBox: um carrossel no formato tweet por dia, com o programa
@@ -488,9 +489,20 @@ export function showSettings(): { enabled: boolean; hour: number } {
 
 const flag = globalThis as typeof globalThis & { __showBusy?: boolean; /** Horário (ISO) do programa que falhou e já foi avisado no Telegram. */ __showFailed?: string };
 
+async function sendPreviews(): Promise<void> {
+  try {
+    const ctx = await showContext();
+    await deliverPreviews(ctx.chatId ?? null);
+  } catch (err) {
+    console.error("[programa] prévia:", err instanceof Error ? err.message : err);
+  }
+}
+
 /** Ciclo de 5 min: faltando até 1 hora para o horário e sem post do dia, gera e manda para o veto. */
 export async function prepareShow(now = new Date()): Promise<string | null> {
   await loadSettings();
+  // prévia que não chegou no Telegram: tenta de novo a cada ciclo, até chegar
+  if (!flag.__showBusy) await sendPreviews();
   const cfg = showSettings();
   if (!cfg.enabled || flag.__showBusy) return null;
   const slot = slotFor(now, cfg.hour);
@@ -505,12 +517,11 @@ export async function prepareShow(now = new Date()): Promise<string | null> {
   }
   if (now.getTime() < opens || now.getTime() > slot.getTime()) return null;
 
-  const { data: existing } = await db().from("ig_posts").select("id").eq("source", "show").eq("scheduled_at", slot.toISOString()).limit(1);
-  if (existing?.length) return null;
+  if (await hasShowPost(slot, new Date(opens))) return null;
 
   flag.__showBusy = true;
   try {
-    // só a geração entra aqui: se falhar depois (aviso no Telegram), o post já existe e sai no horário
+    // só a geração entra aqui: se a prévia falhar depois, o post espera por ela (ver preview.ts)
     const post = await createShowPost({ status: "awaiting", scheduledAt: slot }).catch(async (err) => {
       if (flag.__showFailed !== slot.toISOString()) {
         flag.__showFailed = slot.toISOString();
@@ -519,20 +530,7 @@ export async function prepareShow(now = new Date()): Promise<string | null> {
       }
       throw err;
     });
-    const ctx = await showContext().catch(() => null);
-    if (ctx?.chatId && telegramEnabled()) {
-      await sendMediaGroup(ctx.chatId, post.media.slice(0, 10));
-      await sendMessage(
-        ctx.chatId,
-        `<b>${post.program.name}</b> de hoje vai ao ar às ${hh} sozinho.\n\nSe quiser barrar, toque em Cancelar até lá. Se estiver tudo certo, não precisa fazer nada.`,
-        [
-          [
-            { text: "🚫 Cancelar este post", callback_data: `showno:${post.id}` },
-            { text: "✅ Publicar agora", callback_data: `igok:${post.id}` },
-          ],
-        ],
-      );
-    }
+    await sendPreviews();
     return `programa ${post.program.name} pronto para as ${cfg.hour}h`;
   } finally {
     flag.__showBusy = false;
@@ -541,6 +539,7 @@ export async function prepareShow(now = new Date()): Promise<string | null> {
 
 /**
  * Ciclo de 60 s: publica o post do programa quando chega o horário (se não foi cancelado).
+ * Sem a prévia entregue no Telegram, o post não sai sozinho: fica esperando por ela.
  *
  * Se falhar, NÃO insiste: avisa no Telegram e tenta UMA única vez mais, com folga
  * (limite da API: 70 min depois, quando a pausa de 1 h já passou; demora do Instagram: 20 min).
@@ -555,6 +554,7 @@ export async function publishDueShow(now = new Date()): Promise<number> {
     .eq("source", "show")
     .eq("status", "awaiting")
     .not("scheduled_at", "is", null)
+    .not("telegram_message_id", "is", null)
     .lte("scheduled_at", now.toISOString())
     .limit(2);
   let done = 0;
@@ -609,6 +609,8 @@ export async function keepShowSchedule(postId: string, now = new Date()): Promis
   if (!row) throw new Error("Post não encontrado.");
   if (row.source !== "show") throw new Error("Só os posts do programa diário têm horário fixo.");
   if (row.status === "published" || row.status === "publishing") throw new Error("Este post já foi publicado.");
+  // quem mantém o horário no CMS já viu o post: libera mesmo que a prévia não tenha chegado
+  await db().from("ig_posts").update({ telegram_message_id: RELEASED_BY_HAND }).eq("id", postId).is("telegram_message_id", null);
   if (row.status === "awaiting" && row.scheduled_at && Date.parse(row.scheduled_at) > now.getTime()) return { at: new Date(row.scheduled_at), already: true };
 
   await loadSettings();
